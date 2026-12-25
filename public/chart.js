@@ -25,14 +25,14 @@ const near = (rows, t, within) => {
 };
 
 // Bredden af feltet med y-aksens tal.
-export const AXIS = 24;
+export const AXIS = 34;
 
 export function drawChart(host, readout, state, { from, to, now, forecastTo, format }) {
   const width = host.clientWidth;
   const right = AXIS;
-  const plot = { top: 10, bottom: 258 };
-  const lanes = { carbs: 286, bolus: 316, basalTop: 334, basalBottom: 366 };
-  const height = 392;
+  const plot = { top: 10, bottom: 190 };
+  const lanes = { basalTop: 204, basalBottom: 232 };
+  const height = 258;
   const hours = (to - from) / HOUR;
   const x = (t) => ((t - from) / (to - from)) * (width - right);
   const readings = state.readings.filter((r) => r.t >= from && r.t <= to);
@@ -59,7 +59,7 @@ export function drawChart(host, readout, state, { from, to, now, forecastTo, for
   for (const v of [low, high]) add('line', { x1: 0, x2: width - right, y1: y(v), y2: y(v), class: 'limit' });
   add('line', { x1: 0, x2: width - right, y1: y(min), y2: y(min), class: 'grid' });
   for (const v of [min, low, high, 14, 18, 22].filter((v) => v <= max - 0.5)) {
-    add('text', { x: width - right + 5, y: y(v) + 4, class: 'tick' }, format.number(v, v % 1 ? 1 : 0));
+    add('text', { x: width - right + 7, y: y(v) + 4, class: 'tick' }, format.number(v, v % 1 ? 1 : 0));
   }
   if (now >= from && now <= to) add('line', { x1: x(now), x2: x(now), y1: plot.top, y2: lanes.basalBottom, class: 'now-line' });
 
@@ -78,33 +78,35 @@ export function drawChart(host, readout, state, { from, to, now, forecastTo, for
     add('circle', { cx: x(r.t).toFixed(1), cy: y(r.v).toFixed(1), r: radius, class: r.v < low ? 'dot-low' : r.v > high ? 'dot-high' : 'dot-in' });
   }
 
-  // Navnene står, hvor der er tomt efter nu. Ellers til venstre og bag ved data, så intet nyt dækkes.
-  const roomy = x(to) - x(now) >= 48;
-  for (const [text, ly] of [['Mad', lanes.carbs + 4], ['Bolus', lanes.bolus + 4], ['Basal', lanes.basalBottom - 4]]) {
-    add('text', { x: roomy ? width - right - 4 : 2, y: ly, 'text-anchor': roomy ? 'end' : 'start', class: 'lane' }, text);
-  }
-
-  // Kulhydrat og bolus: tekst kun hvor der er plads
-  const label = (rows, laneY, text) => {
+  // Mad lige over kurven og bolus lige under, så glukosemålingerne ikke dækkes.
+  const curve = [...state.readings, ...forecast.filter((p) => p.t > now)];
+  const level = (t) => {
+    const after = curve.find((r) => r.t >= t);
+    const prior = curve.findLast((r) => r.t <= t);
+    if (!after || !prior) return (after ?? prior)?.v ?? (low + high) / 2;
+    return after.t === prior.t ? after.v : prior.v + ((after.v - prior.v) * (t - prior.t)) / (after.t - prior.t);
+  };
+  const above = (t) => Math.max(plot.top + 20, y(level(t)) - 14);
+  const below = (t) => Math.min(plot.bottom - 22, y(level(t)) + 14);
+  // Tekst kun hvor der er plads
+  const label = (rows, at, offset, text) => {
     let free = -Infinity;
     for (const row of rows) {
       const value = text(row);
       const half = value.length * 3.6 + 4;
       const px = Math.min(Math.max(x(row.t), half), width - right - half);
       if (px - half < free) continue;
-      add('text', { x: px, y: laneY - 9, 'text-anchor': 'middle', class: 'mark' }, value);
+      add('text', { x: px, y: at(row.t) + offset, 'text-anchor': 'middle', class: 'mark' }, value);
       free = px + half;
     }
   };
   const carbs = state.carbs.filter((c) => c.t >= from && c.t <= to);
   const boluses = state.boluses.filter((b) => b.t >= from && b.t <= to);
-  for (const c of carbs) add('circle', { cx: x(c.t), cy: lanes.carbs, r: 4, class: 'carb' });
-  label(carbs, lanes.carbs, (c) => `${format.number(c.grams, 0)} g`);
-  for (const b of boluses) {
-    const h = b.auto ? 5 : 9;
-    add('rect', { x: x(b.t) - (b.auto ? 1 : 2.5), width: b.auto ? 2 : 5, y: lanes.bolus + 4 - h, height: h, rx: 1, class: 'bolus' });
-  }
-  label(boluses.filter((b) => !b.auto), lanes.bolus, (b) => `${format.number(b.units, 1)} E`);
+  const given = boluses.filter((b) => !b.auto);
+  for (const b of boluses) add('circle', { cx: x(b.t), cy: below(b.t), r: b.auto ? 2 : 5, class: 'bolus' });
+  for (const c of carbs) add('circle', { cx: x(c.t), cy: above(c.t), r: 5, class: 'carb' });
+  label(carbs, above, -9, (c) => `${format.number(c.grams, 0)} g`);
+  label(given, below, 18, (b) => `${format.number(b.units, 1)} E`);
 
   // Basal
   const basal = state.basal.filter((b) => b.end > from && b.t < to);
@@ -120,8 +122,13 @@ export function drawChart(host, readout, state, { from, to, now, forecastTo, for
     }
     add('path', { d: line, class: 'basal-line' });
   }
+  add('text', { x: width, y: lanes.basalBottom - 4, 'text-anchor': 'end', class: 'lane' }, 'Basal');
+
   const cursor = add('line', { y1: plot.top, y2: lanes.basalBottom, class: 'cursor', visibility: 'hidden' });
-  const legend = forecast.length > 1 ? 'Prikket linje: Loops prognose' : '';
+  const legend = [
+    carbs.length && 'Over kurven: mad', given.length && 'under kurven: bolus',
+    boluses.length > given.length && 'små prikker: automatisk bolus', forecast.length > 1 && 'prikket linje: Loops prognose',
+  ].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase());
   readout.textContent = legend;
 
   const show = (t) => {
