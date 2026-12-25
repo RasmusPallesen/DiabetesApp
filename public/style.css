@@ -141,12 +141,18 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
   #theme-box svg { display: block; }
   #theme-box select { position: absolute; inset: 0; width: 100%; opacity: 0; }
   #theme-box:focus-within { outline: 2px solid var(--insulin); outline-offset: 2px; }
+  #app { gap: 1.1rem; }
   #wear { gap: .9rem; }
+  #loop { grid-template-columns: repeat(4, 1fr); }
+  #loop div { padding: .5rem .45rem; }
+  #loop dt { font-size: .75rem; line-height: 1.25; }
+  #loop dd { font-size: 1.15rem; white-space: nowrap; }
+  #loop small { font-size: .75rem; }
 }
 
 @media (min-width: 820px) {
   #app { grid-template-columns: 310px 1fr; grid-template-rows: repeat(9, auto); column-gap: 2.5rem; align-items: start;
-    grid-template-areas: "head head" "testing testing" "alert alert" "notice notice" "now wear" "now history" "loop history" "day history" "gear log" "push push"; }
+    grid-template-areas: "head head" "testing testing" "alert alert" "notice notice" "now history" "loop history" "day history" "day wear" "gear log" "push push"; }
   header { grid-area: head; }
   #testing { grid-area: testing; }
   #problem { grid-area: alert; }

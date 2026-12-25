@@ -108,6 +108,8 @@ function render() {
   }
 
   const problems = [];
+  const soon = !stale && !offline ? state.lowSoon : null;
+  if (soon) problems.push(`${soon.urgent ? 'Meget lavt' : 'Lavt'} blodsukker på vej: ${soon.by === 'loop' ? 'Loop forventer' : 'med samme fald'} ${format.number(soon.v, 1)} kl. ${format.clock(soon.at)}.`);
   if (offline) problems.push(`Ingen forbindelse til serveren i ${minutes(Date.now() - lastContact)}. Tallene opdateres ikke.`);
   else if (stale) problems.push(last ? `Ingen nye glukosemålinger i ${minutes(t - last.t)}. Tjek telefon og sensor.` : 'Der er ingen glukosemålinger at vise.');
   if (loop.pump?.suspended && loopFresh) problems.push('Pumpen er sat på pause.');
@@ -123,9 +125,9 @@ function render() {
   const show = (v, digits) => (loopFresh && v !== null && v !== undefined ? format.number(v, digits) : '–');
   pairs($('loop'), [
     { name: 'Aktivt insulin', value: show(loop.iob, 1), unit: 'E' },
-    { name: 'Aktive kulhydrater', value: show(loop.cob, 0), unit: 'g' },
+    { name: 'Kulhydrater', value: show(loop.cob, 0), unit: 'g' },
     { name: 'Basal nu', value: show(basal?.rate, 2), unit: 'E/t' },
-    { name: 'Prognose om 1 time', value: show(horizon?.v, 1), unit: 'mmol/L' },
+    { name: 'Om 1 time', value: show(horizon?.v, 1), unit: 'mmol/L' },
   ]);
 
   const pumpWear = wear(state.siteChanged, state.pumpWear, t);
@@ -155,7 +157,7 @@ function render() {
   renderRange();
   renderLog();
   renderChart();
-  alarm(stale ? 'stale' : zone, stale ? 'Ingen nye målinger' : `${zoneText}: ${value} mmol/L`);
+  alarm(stale ? 'stale' : soon ? 'soon' : zone);
 }
 
 // Timer frem på grafen. Uden en frisk prognose er der kun lidt luft til højre.
@@ -315,6 +317,7 @@ function renderLog() {
 let audio = null;
 let lastBeep = 0;
 let lastAlarm = 'in';
+let lastSoon = 0;
 function beep(times) {
   for (let i = 0; i < times; i++) {
     const at = audio.currentTime + i * 0.35;
@@ -331,7 +334,11 @@ function beep(times) {
 }
 function alarm(zone) {
   if (!audio) return;
-  const repeat = { 'urgent-low': 1, low: 5, stale: 10, 'urgent-high': 15 }[zone];
+  if (zone === 'soon') { // prognosen kan svinge omkring grænsen
+    if (Date.now() - lastSoon < 15 * MIN) return;
+    lastSoon = Date.now();
+  }
+  const repeat = { 'urgent-low': 1, low: 5, soon: 15, stale: 10, 'urgent-high': 15 }[zone];
   if (!repeat) { lastAlarm = zone; return; }
   if (zone === lastAlarm && Date.now() - lastBeep < repeat * MIN) return;
   lastAlarm = zone;

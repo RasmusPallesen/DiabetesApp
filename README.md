@@ -47,9 +47,14 @@ Serveren tjekker hvert minut og sender krypterede varsler (Web Push) til de enhe
 |---|---|
 | Under 3,0 mmol/L | hvert 5. minut |
 | Under 3,9 mmol/L | hvert 15. minut, medmindre tallet stiger |
+| Lavt på vej: Loop forventer under 3,9 inden for 30 minutter, eller faldet peger derhen | én gang pr. episode; hvert 15. minut, hvis der ventes under 3,0 |
 | Over 14,0 mmol/L | hver time |
 | Ingen målinger i 20 minutter | hver time |
 | Loop har ikke kørt i 30 minutter | hver time |
+| Loop har meldt fejl i mindst 15 minutter | hver time |
+| Pumpen har været på pause i mindst 10 minutter | hver halve time |
+| Under 20 enheder i pumpen | én gang, kun kl. 7 til 22 |
+| Under 10 enheder i pumpen | én gang, også om natten |
 | Pumpe eller CGM skal snart skiftes, og når tiden er gået | én gang hver, kun kl. 7 til 22 |
 
 Lydløs og fokus kan holde varslerne tilbage, og de kommer ikke, hvis serveren eller internettet er nede. De erstatter ikke alarmerne i Dexcom og Loop.

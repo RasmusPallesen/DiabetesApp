@@ -6,7 +6,7 @@ import { Push } from '../lib/push.js';
 import { Alerter, currentAlerts, weeklyAlert, weeklyKey } from '../lib/alerts.js';
 import { Store } from '../lib/store.js';
 import { loadConfig } from '../lib/config.js';
-import { buildState } from '../lib/state.js';
+import { buildState, loopStatus, lowSoon, mmol } from '../lib/state.js';
 import { createApp } from '../server.js';
 
 const MIN = 60_000;
@@ -41,10 +41,10 @@ test('kun kendte varslingstjenester accepteres', () => {
   assert.ok(!validSubscription(null));
 });
 
-const at = (now, { v = 6, trend = 'Flat', age = 0, loopAge = 0, site = null, sensor = null } = {}) => ({
+const at = (now, { v = 6, trend = 'Flat', age = 0, loopAge = 0, site = null, sensor = null, soon = null, left = null, more = {} } = {}) => ({
   ...buildState({ config, now, sources: {} }),
   readings: v === null ? [] : [{ t: now - age * MIN, v, trend }],
-  loop: { t: loopAge === null ? null : now - loopAge * MIN }, siteChanged: site, sensorStarted: sensor,
+  loop: { t: loopAge === null ? null : now - loopAge * MIN, ...more }, lowSoon: soon, insulinLeft: left, siteChanged: site, sensorStarted: sensor,
 });
 const keys = (state) => currentAlerts(state).map((a) => a.key);
 
@@ -153,4 +153,68 @@ test('tilmelding kræver login', async (t) => {
   assert.equal((await post('/api/push/test', { endpoint: 'ukendt' }, cookie)).status, 502);
   assert.equal((await post('/api/push/remove', { endpoint: mine.endpoint }, cookie)).status, 204);
   assert.equal(push.devices().length, 0);
+});
+
+const falling = (values, { predicted = [], loopAge = 1 } = {}) => {
+  const readings = values.map((mgdl, i) => ({ t: NOON - (values.length - 1 - i) * 5 * MIN, mgdl, v: mmol(mgdl), trend: 'SingleDown' }));
+  const loop = { t: loopAge === null ? null : NOON - loopAge * MIN, prediction: predicted.map((v, i) => ({ t: NOON + i * 5 * MIN, v })) };
+  return lowSoon(readings, loop, config.limits, NOON);
+};
+
+test('lavt på vej findes i Loops prognose og i selve faldet', () => {
+  assert.deepEqual(falling([90, 90, 90, 90], { predicted: [5, 4.5, 4, 3.6, 3.4, 3.7, 4.2] }), { v: 3.4, at: NOON + 20 * MIN, urgent: false, by: 'loop' });
+  assert.equal(falling([90, 90, 90, 90], { predicted: [5, 4, 3.5, 2.8] }).urgent, true);
+  assert.equal(falling([90, 90, 90, 90], { predicted: [5, 5, 5, 5, 5, 5, 4, 3.5] }), null, 'længere end 30 minutter frem');
+  assert.equal(falling([90, 90, 90, 90], { predicted: [5, 3.5], loopAge: 40 }), null, 'gammel prognose bruges ikke');
+  // 4,4 og hurtigt fald, mens Loop regner med mad
+  assert.deepEqual(falling([115, 103, 91, 79], { predicted: [4.4, 5, 6] }), { v: 3.1, at: NOON + 10 * MIN, urgent: false, by: 'trend' });
+  assert.equal(falling([139, 130, 121, 112], { predicted: [6.2, 6, 6] }), null, 'langt fra lavt');
+  assert.equal(falling([124, 115, 106, 97], { loopAge: null }).by, 'trend', 'uden Loop ses 20 minutter frem');
+  assert.equal(falling([115, 95, 78, 79], { predicted: [4.4, 5] }), null, 'faldet er stoppet');
+  assert.equal(falling([80, 72, 65, 60], { predicted: [3.3, 3] }), null, 'er allerede lavt');
+});
+
+test('varsel før lavt kommer én gang og ikke lige efter et lavt', async () => {
+  const { push, run } = alerter();
+  push.add(device());
+  const soon = { v: 4.6, soon: { v: 3.5, at: NOON + 9 * HOUR, urgent: false, by: 'loop' } };
+  assert.equal(await run(0, soon), 1);
+  assert.equal(await run(10, { v: 4.6 }), 0);
+  assert.equal(await run(5, soon), 0, 'prognosen svinger');
+  assert.equal(await run(1, { v: 4.4, soon: { ...soon.soon, v: 2.8, urgent: true } }), 1, 'bliver alvorligt');
+  assert.equal(await run(5, { v: 3.8 }), 1);
+  assert.equal(await run(10, { v: 4.1, soon: soon.soon }), 0, 'på vej ud af et lavt');
+  assert.equal(await run(40, { v: 6 }), 0);
+  assert.equal(await run(1, soon), 1, 'ny episode');
+  assert.match(currentAlerts(at(NOON, { v: 4.4, trend: 'DoubleDown', soon: { v: 2.8, at: NOON + 20 * MIN, urgent: true, by: 'loop' } }))[0].body, /^4,4 mmol\/L, falder meget hurtigt\. Loop forventer 2,8 om 20 min\.$/);
+});
+
+test('pumpe på pause og fejl i Loop varsles, når det varer ved', () => {
+  const pump = (minutes, extra) => ({ pump: { t: NOON, suspended: true, suspendedSince: NOON - minutes * MIN }, ...extra });
+  assert.deepEqual(keys(at(NOON, { more: pump(5) })), []);
+  assert.deepEqual(keys(at(NOON, { more: pump(10) })), ['suspended']);
+  assert.deepEqual(keys(at(NOON, { more: pump(20, { failed: true, failedSince: NOON - 20 * MIN }) })), ['suspended']);
+  assert.deepEqual(keys(at(NOON, { more: { failed: true, failedSince: NOON - 10 * MIN } })), []);
+  assert.deepEqual(keys(at(NOON, { more: { failed: true, failedSince: NOON - 15 * MIN } })), ['loop-failed']);
+  assert.deepEqual(keys(at(NOON, { age: 25, more: { failed: true, failedSince: NOON - 15 * MIN } })), ['stale']);
+  const rows = [0, 5, 10, 15, 20].map((m) => ({ created_at: new Date(NOON - m * MIN).toISOString(), loop: { failureReason: m < 15 }, pump: { suspended: m < 10 } }));
+  const s = loopStatus(rows);
+  assert.deepEqual([s.failedSince, s.pump.suspendedSince], [NOON - 10 * MIN, NOON - 5 * MIN]);
+  assert.equal(loopStatus(rows.slice(3)).failedSince, null);
+});
+
+test('lidt insulin varsles én gang pr. trin, og det første venter til dag', async () => {
+  const night = Date.parse('2026-12-25T02:00:00Z');
+  const left = (units, over = false) => ({ left: { units, over } });
+  assert.deepEqual(keys(at(night, left(15))), []);
+  assert.deepEqual(keys(at(night, left(8))), ['insulin-overdue']);
+  assert.deepEqual(keys(at(NOON, left(50, true))), []);
+  const { push, run } = alerter();
+  push.add(device());
+  assert.equal(await run(0, left(18)), 1);
+  assert.equal(await run(60, left(15)), 0);
+  assert.equal(await run(60, left(9)), 1);
+  assert.equal(await run(60, left(5)), 0);
+  assert.equal(await run(60, left(50, true)), 0);
+  assert.equal(await run(60, left(19)), 1, 'ny pumpe');
 });
