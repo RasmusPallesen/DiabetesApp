@@ -30,13 +30,16 @@ ask() { # navn, tekst, standardværdi, skjult
   printf -v "$1" '%s' "$value"
 }
 
+new_secret() { od -An -N10 -tx1 /dev/urandom | tr -d ' \n'; }
+
 if [ -f .env ]; then
-  grep -q '^LOOP_SECRET=' .env || die ".env er fra den tidligere udgave. Kør 'mv .env .env.gammel' og prøv igen"
+  # Den første udgave læste fra Nightscout og havde ingen nøgle til Loop.
+  grep -q '^LOOP_SECRET=.' .env || printf "\nLOOP_SECRET='%s'\n" "$(new_secret)" >> .env
 else
   ask APP_PASSWORD "Vælg en adgangskode til appen (mindst 12 tegn)" "" hidden
   [ "${#APP_PASSWORD}" -ge 12 ] || die "adgangskoden skal være på mindst 12 tegn"
   ask APP_TITLE "Navn øverst i appen" "Glukose"
-  LOOP_SECRET="$(od -An -N10 -tx1 /dev/urandom | tr -d ' \n')"
+  LOOP_SECRET="$(new_secret)"
   ask DEXCOM_USERNAME "Dexcom-brugernavn (tom for kun at bruge Loop)" ""
   DEXCOM_PASSWORD=""
   [ -z "$DEXCOM_USERNAME" ] || ask DEXCOM_PASSWORD "Dexcom-adgangskode" "" hidden
