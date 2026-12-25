@@ -138,3 +138,21 @@ test('testtilstand har egen nøgle og database og henter ikke Dexcom', async (t)
   const inLive = await setup(t, { ...both, TEST_MODE: '0', DEXCOM_USERNAME: '' });
   assert.equal((await inLive.call('POST', '/api/v1/entries', [], both.LOOP_TEST_SECRET)).status, 401);
 });
+
+test('insulin i pumpen: seneste melding siden skiftet, ellers over 50 for en pod', async (t) => {
+  const { send, poller } = await setup(t);
+  const status = (m, reservoir) => ({ created_at: iso(m), loop: { timestamp: iso(m) }, pump: { manufacturer: 'Insulet', ...(reservoir !== undefined && { reservoir }) } });
+  const left = async (...rows) => { await send('POST', '/api/v1/devicestatus', rows); return poller.state().insulinLeft; };
+  assert.equal(await left(status(-400, 3), status(0)), null, 'skift er ukendt');
+  await send('POST', '/api/v1/treatments', [{ eventType: 'Site Change', created_at: iso(-300) }]);
+  assert.deepEqual(await left(status(0)), { units: 50, over: true }, 'den gamle pods 3 enheder tæller ikke');
+  assert.deepEqual(await left(status(-40, 44.5)), { units: 44.5, over: false });
+  assert.deepEqual(await left(status(0, 43)), { units: 43, over: false });
+});
+
+test('en ny tilslutning påstår ikke, at der er over 50 enheder', async (t) => {
+  const { send, poller } = await setup(t);
+  await send('POST', '/api/v1/treatments', [{ eventType: 'Site Change', created_at: iso(-3000) }]);
+  await send('POST', '/api/v1/devicestatus', [{ created_at: iso(0), pump: { manufacturer: 'Insulet' } }]);
+  assert.equal(poller.state().insulinLeft, null);
+});

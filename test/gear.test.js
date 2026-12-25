@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { duration, wear } from '../public/gear.js';
+import { duration, reservoirStage, shortDuration, wear } from '../public/gear.js';
 import { loadConfig } from '../lib/config.js';
 
 const HOUR = 3_600_000;
@@ -21,4 +21,13 @@ test('pumpen varsles 8 timer før 72 timer', () => {
 test('CGM varsles et døgn før 10 dage', () => {
   assert.deepEqual([215, 216, 240].map((h) => at(h, config.sensorWear).stage), ['ok', 'soon', 'overdue']);
   assert.equal(wear(null, config.sensorWear, 0), null);
+});
+
+test('kort alder og brugt levetid', () => {
+  assert.deepEqual([5, 24, 67, 147].map((h) => shortDuration(h * HOUR)), ['5 t', '1 d 0 t', '2 d 19 t', '6 d 3 t']);
+  assert.deepEqual([at(36, config.pumpWear).used, at(100, config.pumpWear).used], [0.5, 1]);
+});
+
+test('farve efter resterende insulin', () => {
+  assert.deepEqual([50, 20, 19.9, 10, 9.9, 0].map(reservoirStage), ['ok', 'ok', 'soon', 'soon', 'overdue', 'overdue']);
 });

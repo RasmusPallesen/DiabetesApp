@@ -44,12 +44,12 @@ test('basal skifter mellem planlagt og midlertidig rate i lokal tid', () => {
 test('Loop-status bruger nyeste kørsel, og nul er ikke det samme som ukendt', () => {
   const s = loopStatus([
     { created_at: '2026-12-25T09:55:00Z', loop: { iob: { iob: 1 } } },
-    { created_at: '2026-12-25T10:00:00Z', loop: { iob: { iob: 0 }, predicted: { startDate: '2026-12-25T10:00:00Z', values: [180, 90] } }, pump: { reservoir_display_override: '50+U' } },
+    { created_at: '2026-12-25T10:00:00Z', loop: { iob: { iob: 0 }, predicted: { startDate: '2026-12-25T10:00:00Z', values: [180, 90] } }, pump: { manufacturer: 'Insulet' } },
   ]);
   assert.equal(s.iob, 0);
   assert.equal(s.cob, null);
   assert.deepEqual(s.prediction, [{ t: T, v: 10 }, { t: T + 5 * MIN, v: 5 }]);
-  assert.deepEqual([s.pump.reservoir, s.pump.note], [null, '50+U']);
+  assert.deepEqual([s.pump.reservoir, s.pump.isPod], [null, true]);
   assert.equal(loopStatus([]).t, null);
 });
 

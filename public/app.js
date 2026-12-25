@@ -1,5 +1,5 @@
 import { drawChart, svg } from './chart.js';
-import { wear } from './gear.js';
+import { reservoirStage, wear } from './gear.js';
 import { initPush } from './push.js';
 
 const $ = (id) => document.getElementById(id);
@@ -96,6 +96,13 @@ function render() {
   $('change').textContent = stale ? '' : [trend?.[1], state.delta === null ? null : `${state.delta > 0 ? '+' : state.delta < 0 ? '−' : ''}${format.number(Math.abs(state.delta), 1)} på 5 min`].filter(Boolean).join(', ');
   $('age').textContent = last ? `mmol/L, målt for ${minutes(t - last.t)} siden` : '';
 
+  const eventual = !stale && loopFresh ? loop.prediction.at(-1) : null;
+  $('heading').hidden = !eventual;
+  if (eventual) {
+    $('eventual').textContent = format.number(eventual.v, 1);
+    $('eventual').dataset.zone = zoneOf(eventual.v)[0].replace('urgent-', '');
+  }
+
   const problems = [];
   if (offline) problems.push(`Ingen forbindelse til serveren i ${minutes(Date.now() - lastContact)}. Tallene opdateres ikke.`);
   else if (stale) problems.push(last ? `Ingen nye glukosemålinger i ${minutes(t - last.t)}. Tjek telefon og sensor.` : 'Der er ingen glukosemålinger at vise.');
@@ -114,20 +121,23 @@ function render() {
     { name: 'Aktivt insulin', value: show(loop.iob, 1), unit: 'E' },
     { name: 'Aktive kulhydrater', value: show(loop.cob, 0), unit: 'g' },
     { name: 'Basal nu', value: show(basal?.rate, 2), unit: 'E/t' },
-    { name: 'Loops prognose om 1 time', value: show(horizon?.v, 1), unit: 'mmol/L' },
+    { name: 'Prognose om 1 time', value: show(horizon?.v, 1), unit: 'mmol/L' },
   ]);
 
   const pumpWear = wear(state.siteChanged, state.pumpWear, t);
   const sensorWear = wear(state.sensorStarted, state.sensorWear, t);
-  const wearRow = (name, w) => ({ name, value: w ? w.age : 'Ukendt', unit: w ? w.due : 'Loop har ikke meldt et skift', attention: w !== null && w.stage !== 'ok' });
   const pump = loop.pump;
   pairs($('gear'), [
     { name: 'Loop kørte sidst', value: loop.t === null ? 'Ukendt' : `for ${minutes(loopAge)} siden`, attention: loop.t !== null && !loopFresh },
     loop.override && loopFresh && { name: 'Tilsidesættelse', value: loop.override },
-    pump && { name: 'Insulin i pumpen', value: pump.reservoir !== null ? `${format.number(pump.reservoir, 1)} E` : pump.note || 'Ukendt', attention: pump.reservoir !== null && pump.reservoir < 20 },
   ]);
 
-  pairs($('wear'), [wearRow('Pumpens alder', pumpWear), wearRow('CGM-alder', sensorWear)]);
+  const insulin = loopFresh ? state.insulinLeft : null;
+  renderWear([
+    { name: 'Pumpe', wear: pumpWear },
+    { name: 'CGM', wear: sensorWear },
+    { name: 'Insulin i pumpen', left: insulin && { value: `${format.number(insulin.units, insulin.units < 10 ? 1 : 0)}${insulin.over ? '+' : ''}`, unit: 'E', stage: reservoirStage(insulin.units) } },
+  ]);
   renderBattery(loop.phoneBattery, loopFresh);
 
   const notices = [
@@ -145,6 +155,28 @@ function render() {
     drawChart($('chart'), $('readout'), state, { hours, now: t, format, showForecast: !stale && loopFresh && loop.prediction.length > 1 });
   }
   alarm(stale ? 'stale' : zone, stale ? 'Ingen nye målinger' : `${zoneText}: ${value} mmol/L`);
+}
+
+// En smal linje: hvor gammel, og hvor meget af levetiden der er brugt.
+function renderWear(items) {
+  $('wear').replaceChildren(...items.map(({ name, wear: w, left }) => {
+    const div = document.createElement('div');
+    const dt = Object.assign(document.createElement('dt'), { textContent: name });
+    const dd = document.createElement('dd');
+    div.dataset.stage = (w ?? left)?.stage ?? 'unknown';
+    if (w) {
+      dd.textContent = w.short;
+      dd.setAttribute('aria-label', `${w.age}, ${w.due}`);
+      div.title = `${w.age}, ${w.due}`;
+      const bar = svg('svg', { viewBox: '0 0 100 4', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+      bar.append(svg('rect', { class: 'track', width: 100, height: 4 }), svg('rect', { class: 'used', width: w.used * 100, height: 4 }));
+      div.append(dt, dd, bar);
+      return div;
+    }
+    dd.textContent = left ? `${left.value} ${left.unit}` : 'Ukendt';
+    div.append(dt, dd);
+    return div;
+  }));
 }
 
 function renderBattery(percent, fresh) {

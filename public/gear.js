@@ -9,6 +9,15 @@ export function duration(ms) {
   return days ? `${days} ${days === 1 ? 'dag' : 'dage'} og ${h}` : h;
 }
 
+export function shortDuration(ms) {
+  const hours = Math.max(0, Math.floor(ms / HOUR));
+  return hours < 24 ? `${hours} t` : `${Math.floor(hours / 24)} d ${hours % 24} t`;
+}
+
+export function reservoirStage(units) {
+  return units < 10 ? 'overdue' : units < 20 ? 'soon' : 'ok';
+}
+
 // stage: ok, soon (inden for varslingstiden), overdue (tiden er gået)
 export function wear(changedAt, { max, warn }, now) {
   if (changedAt === null) return null;
@@ -18,6 +27,8 @@ export function wear(changedAt, { max, warn }, now) {
   return {
     stage,
     age: duration(now - changedAt),
+    short: shortDuration(now - changedAt),
+    used: Math.min(1, Math.max(0, (now - changedAt) / (max * HOUR))),
     due: stage === 'overdue' ? 'skal skiftes nu' : `skiftes om ${near}`,
     notice: { ok: null, soon: `skal skiftes om ${near}`, overdue: `skal skiftes nu. ${-left < HOUR ? 'Tiden er lige gået' : `Tiden gik for ${duration(-left)} siden`}` }[stage],
   };
