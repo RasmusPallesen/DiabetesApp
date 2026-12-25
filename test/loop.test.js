@@ -122,3 +122,19 @@ test('falder Dexcom ud, bruges glukosen fra Loop', async (t) => {
   assert.equal(s.readings[0].v, 6);
   assert.match(s.sources.dexcom.error, /ServiceDown/);
 });
+
+test('testtilstand har egen nøgle og database og henter ikke Dexcom', async (t) => {
+  const both = { TEST_MODE: '1', LOOP_TEST_SECRET: 'test-hemmelighed-123', DEXCOM_USERNAME: 'u', DEXCOM_PASSWORD: 'p' };
+  const testing = loadConfig({ ...env, ...both });
+  const live = loadConfig({ ...env, ...both, TEST_MODE: '0' });
+  assert.notEqual(testing.databasePath, live.databasePath);
+  assert.deepEqual([Boolean(testing.dexcom), Boolean(live.dexcom)], [false, true]);
+  assert.throws(() => loadConfig({ ...env, TEST_MODE: '1' }), /LOOP_TEST_SECRET/);
+  assert.throws(() => loadConfig({ ...env, LOOP_TEST_SECRET: env.LOOP_SECRET }), /forskellige/);
+  const inTest = await setup(t, both);
+  assert.equal((await inTest.call('GET', '/api/v1/experiments/test', null, both.LOOP_TEST_SECRET)).status, 200);
+  assert.equal((await inTest.call('GET', '/api/v1/experiments/test')).status, 401);
+  assert.equal(inTest.poller.state().test, true);
+  const inLive = await setup(t, { ...both, TEST_MODE: '0', DEXCOM_USERNAME: '' });
+  assert.equal((await inLive.call('POST', '/api/v1/entries', [], both.LOOP_TEST_SECRET)).status, 401);
+});

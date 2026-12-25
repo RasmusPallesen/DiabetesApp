@@ -78,6 +78,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     setInterval(() => store.prune(), 6 * 3_600_000);
   }
   const poller = new Poller(config, { store });
-  createApp(config, poller, store).listen(config.port, () => console.log(`Kører på port ${config.port}${config.demo ? ' med demodata' : ''}`));
+  createApp(config, poller, store).listen(config.port, () => console.log(`Kører på port ${config.port}${config.demo ? ' med demodata' : config.test ? ' i testtilstand' : ''}`));
   poller.start();
+  // Docker stopper med SIGTERM. Luk databasen pænt i stedet for at blive slået ihjel.
+  process.once('SIGTERM', () => { store?.close(); process.exit(0); });
 }

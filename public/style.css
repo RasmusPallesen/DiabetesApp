@@ -25,6 +25,8 @@ header h1 { margin-right: auto; }
 #demo { font-size: .85rem; color: var(--high); }
 #problem { background: var(--low); color: var(--on-alert); border-radius: 12px; padding: .7rem 1rem; font-weight: 600; }
 
+#testing { border: 2px dashed var(--high); border-radius: 12px; padding: .6rem 1rem; font-weight: 600; }
+
 #now { text-align: center; --zone: var(--in); }
 #now[data-zone="low"], #now[data-zone="urgent-low"] { --zone: var(--low); }
 #now[data-zone="high"], #now[data-zone="urgent-high"] { --zone: var(--high); }
@@ -89,9 +91,10 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
 #login-error { color: var(--low); min-height: 1.5em; }
 
 @media (min-width: 820px) {
-  #app { grid-template-columns: 310px 1fr; grid-template-rows: auto auto auto auto 1fr; column-gap: 2.5rem; align-items: start;
-    grid-template-areas: "head head" "alert alert" "now history" "loop history" "day history" "gear log"; }
+  #app { grid-template-columns: 310px 1fr; grid-template-rows: auto auto auto auto auto 1fr; column-gap: 2.5rem; align-items: start;
+    grid-template-areas: "head head" "testing testing" "alert alert" "now history" "loop history" "day history" "gear log"; }
   header { grid-area: head; }
+  #testing { grid-area: testing; }
   #problem { grid-area: alert; }
   #now { grid-area: now; text-align: left; }
   #loop { grid-area: loop; }

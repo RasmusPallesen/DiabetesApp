@@ -25,6 +25,13 @@ Dexcom Share er uofficiel og kan ændre sig uden varsel. Dexcoms officielle API 
 
 Slet og tilføj, i stedet for kun at rette adressen. Så sender Loop også de data og den basalprofil, der allerede ligger på telefonen. Loop kan kun sende til én Nightscout-adresse ad gangen.
 
+## Test med en anden Loop
+
+    bash deploy/install.sh test
+    bash deploy/install.sh drift
+
+I testtilstand viser appen en tydelig markering, bruger egen nøgle og egen database og henter ikke fra Dexcom. Efter skift til drift bliver test-telefonen afvist, og testdata vises ikke. Testdata ligger i `glukose.db`, driften i `drift.db`.
+
 ## Prøv med opdigtede data
 
     npm run demo

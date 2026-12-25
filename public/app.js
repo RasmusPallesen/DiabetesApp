@@ -81,10 +81,12 @@ function render() {
 
   $('title').textContent = state.title;
   $('demo').hidden = !state.demo;
+  $('demo').textContent = 'Demo: opdigtede data';
+  $('testing').hidden = !state.test;
 
   const [zone, zoneText] = last ? zoneOf(last.v) : ['stale', 'Ingen målinger'];
   const value = last ? format.number(last.v, 1) : '–';
-  document.title = stale ? `Ingen nye data · ${state.title}` : `${value} · ${state.title}`;
+  document.title = (state.test ? 'TEST ' : '') + (stale ? `Ingen nye data · ${state.title}` : `${value} · ${state.title}`);
   $('now').dataset.zone = stale ? 'stale' : zone;
   $('value').textContent = value;
   const trend = !stale && TRENDS[last.trend];
