@@ -88,7 +88,12 @@ dt { color: var(--muted); font-size: .9rem; }
 #ranges { display: flex; gap: .25rem; }
 #ranges button { border-color: transparent; padding: 0 .7rem; }
 #chart { touch-action: pan-y; border-radius: 8px; }
-#chart svg { display: block; width: 100%; }
+#chart svg { display: block; width: 100%; pointer-events: none; } /* så et fingertryk overlever en gentegning */
+#tools { display: flex; align-items: center; gap: .5rem; margin-top: .5rem; }
+#tools label { margin-right: auto; color: var(--muted); font-size: .9rem; }
+#tools select { color: var(--ink); font-size: 1rem; margin-left: .25rem; }
+#tools button:disabled { opacity: .4; cursor: default; }
+#tools button svg { display: block; width: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 #readout { min-height: 1.5em; font-size: .9rem; color: var(--muted); }
 .grid { stroke: var(--line); }
 .limit { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
@@ -172,10 +177,15 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
 .bedside #now[data-zone="low"], .bedside #now[data-zone="urgent-low"] { --zone: #ff6b6b; }
 .bedside #now[data-zone="stale"] { --zone: #9db0ac; }
 .bedside #reading { justify-content: center; }
-.bedside #value { font-size: min(38vw, 62vh); }
+.bedside #value { font-size: min(38vw, 42vh); }
 .bedside #arrow, .bedside #arrow2 { width: min(16vw, 26vh); }
 .bedside #arrow2 { margin-left: calc(min(16vw, 26vh) * -.5 - .6rem); }
-.bedside #verdict, .bedside #heading, .bedside #age { display: none; }
+.bedside #heading { color: #6f7f7b; font-size: min(6vw, 7vh); }
+.bedside #heading strong { font-size: 1.5em; }
+.bedside #heading strong[data-zone="in"] { color: #3d7d65; }
+.bedside #heading strong[data-zone="high"] { color: #a5761a; }
+.bedside #heading strong[data-zone="low"] { color: #c25151; }
+.bedside #verdict, .bedside #heading span, .bedside #age { display: none; }
 .bedside #now[data-zone="stale"] #age { display: block; }
 .bedside #hint { display: block; color: #6f7f7b; font-size: .9rem; margin-top: 1.5rem; }
 .bedside #problem { order: 1; background: none; border: 1px solid #ff6b6b; color: #ff6b6b; }

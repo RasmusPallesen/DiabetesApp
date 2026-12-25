@@ -72,6 +72,20 @@
     </div>
     <div id="chart" tabindex="0" role="img"></div>
     <p id="readout" aria-live="off"></p>
+    <div id="tools">
+      <label>Prognose <select id="ahead">
+        <option value="0">Fra</option>
+        <option value="1">1 time</option>
+        <option value="2">2 timer</option>
+        <option value="3">3 timer</option>
+        <option value="4">4 timer</option>
+        <option value="5">5 timer</option>
+        <option value="6">6 timer</option>
+      </select></label>
+      <button id="to-now" type="button" hidden>Til nu</button>
+      <button id="zoom-out" type="button" aria-label="Zoom ud" title="Zoom ud"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      <button id="zoom-in" type="button" aria-label="Zoom ind" title="Zoom ind"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+    </div>
   </section>
 
   <section id="day" aria-labelledby="day-title">

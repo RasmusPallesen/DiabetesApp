@@ -14,18 +14,16 @@ const near = (rows, t, within) => {
   return best;
 };
 
-export function drawChart(host, readout, state, { hours, now, showForecast, format }) {
+export function drawChart(host, readout, state, { from, to, now, forecastTo, format }) {
   const width = host.clientWidth;
   const right = 34;
   const plot = { top: 10, bottom: 258 };
   const lanes = { carbs: 286, bolus: 316, basalTop: 334, basalBottom: 366 };
   const height = 392;
-  const ahead = showForecast ? { 3: 1, 6: 1.5, 12: 2, 24: 3 }[hours] : hours * 0.03;
-  const from = now - hours * HOUR;
-  const to = now + ahead * HOUR;
+  const hours = (to - from) / HOUR;
   const x = (t) => ((t - from) / (to - from)) * (width - right);
-  const readings = state.readings.filter((r) => r.t >= from);
-  const forecast = showForecast ? state.loop.prediction.filter((p) => p.t >= now - 5 * 60_000 && p.t <= to) : [];
+  const readings = state.readings.filter((r) => r.t >= from && r.t <= to);
+  const forecast = state.loop.prediction.filter((p) => p.t >= Math.max(from, now - 5 * 60_000) && p.t <= Math.min(to, forecastTo));
   const max = Math.max(16, ...[...readings, ...forecast].map((r) => r.v + 1));
   const min = 2;
   const y = (v) => plot.bottom - ((Math.max(min, v) - min) / (max - min)) * (plot.bottom - plot.top);
@@ -35,8 +33,7 @@ export function drawChart(host, readout, state, { hours, now, showForecast, form
   const add = (name, attributes, text) => root.appendChild(svg(name, attributes, text));
 
   // Tidsakse
-  const step = { 3: 0.5, 6: 1, 12: 2, 24: 4 }[hours] * (width < 480 ? (hours === 3 ? 2 : 1.5) : 1);
-  const stepMs = Math.round(step) === step ? step * HOUR : Math.ceil(step * 2) / 2 * HOUR;
+  const stepMs = 60_000 * ([5, 10, 15, 30, 60, 120, 180, 240].find((m) => (m / 60 / hours) * (width - right) >= 56) ?? 360);
   const offset = format.offset(now);
   for (let t = Math.ceil((from + offset) / stepMs) * stepMs - offset; t < to; t += stepMs) {
     const px = x(t);
@@ -50,10 +47,10 @@ export function drawChart(host, readout, state, { hours, now, showForecast, form
   for (const v of [low, high, 14, 18, 22].filter((v) => v <= max - 0.5)) {
     add('text', { x: width - right + 7, y: y(v) + 4, class: 'tick' }, format.number(v, v % 1 ? 1 : 0));
   }
-  add('line', { x1: x(now), x2: x(now), y1: plot.top, y2: lanes.basalBottom, class: 'now-line' });
+  if (now >= from && now <= to) add('line', { x1: x(now), x2: x(now), y1: plot.top, y2: lanes.basalBottom, class: 'now-line' });
 
   if (forecast.length > 1) add('path', { class: 'forecast', d: 'M' + forecast.map((p) => `${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join('L') });
-  const radius = hours <= 6 ? 4 : hours === 12 ? 3 : 2.2;
+  const radius = Math.min(4.5, Math.max(2.2, ((width - right) / hours / 12) * 0.45));
   for (const r of readings) {
     add('circle', { cx: x(r.t).toFixed(1), cy: y(r.v).toFixed(1), r: radius, class: r.v < low ? 'dot-low' : r.v > high ? 'dot-high' : 'dot-in' });
   }
@@ -71,7 +68,7 @@ export function drawChart(host, readout, state, { hours, now, showForecast, form
     }
   };
   const carbs = state.carbs.filter((c) => c.t >= from && c.t <= to);
-  const boluses = state.boluses.filter((b) => b.t >= from);
+  const boluses = state.boluses.filter((b) => b.t >= from && b.t <= to);
   for (const c of carbs) add('circle', { cx: x(c.t), cy: lanes.carbs, r: 4, class: 'carb' });
   label(carbs, lanes.carbs, (c) => `${format.number(c.grams, 0)} g`);
   for (const b of boluses) {
@@ -81,14 +78,14 @@ export function drawChart(host, readout, state, { hours, now, showForecast, form
   label(boluses.filter((b) => !b.auto), lanes.bolus, (b) => `${format.number(b.units, 1)} E`);
 
   // Basal
-  const basal = state.basal.filter((b) => b.end > from);
+  const basal = state.basal.filter((b) => b.end > from && b.t < to);
   if (basal.length) {
     const top = Math.max(0.5, ...basal.map((b) => b.rate));
     const by = (rate) => lanes.basalBottom - (rate / top) * (lanes.basalBottom - lanes.basalTop);
     let line = '';
     for (const b of basal) {
       const x1 = x(Math.max(b.t, from));
-      const x2 = x(b.end);
+      const x2 = x(Math.min(b.end, to));
       add('rect', { x: x1, width: Math.max(0, x2 - x1), y: by(b.rate), height: lanes.basalBottom - by(b.rate), class: 'basal' });
       line += `${line ? 'L' : 'M'}${x1} ${by(b.rate)}L${x2} ${by(b.rate)}`;
     }
@@ -100,7 +97,7 @@ export function drawChart(host, readout, state, { hours, now, showForecast, form
   laneName('Basal', lanes.basalBottom - 4);
 
   const cursor = add('line', { y1: plot.top, y2: lanes.basalBottom, class: 'cursor', visibility: 'hidden' });
-  const legend = showForecast ? 'Prikket linje: Loops prognose' : '';
+  const legend = forecast.length > 1 ? 'Prikket linje: Loops prognose' : '';
   readout.textContent = legend;
 
   const show = (t) => {
@@ -121,10 +118,15 @@ export function drawChart(host, readout, state, { hours, now, showForecast, form
     readout.textContent = parts.join(', ');
     host.dataset.at = at;
   };
-  const hide = () => { cursor.setAttribute('visibility', 'hidden'); readout.textContent = legend; };
+  const hide = () => {
+    delete host.dataset.at;
+    cursor.setAttribute('visibility', 'hidden');
+    readout.textContent = legend;
+  };
   const point = (event) => {
+    if (host.dataset.pinching) return;
     const px = event.clientX - host.getBoundingClientRect().left;
-    show(from + (Math.min(px, width - right) / (width - right)) * (to - from));
+    show(from + (Math.min(Math.max(px, 0), width - right) / (width - right)) * (to - from));
   };
   host.onpointermove = host.onpointerdown = point;
   host.onpointerleave = (event) => { if (event.pointerType === 'mouse') hide(); };
@@ -136,6 +138,9 @@ export function drawChart(host, readout, state, { hours, now, showForecast, form
     const start = Number(host.dataset.at) || now;
     show(Math.min(to, Math.max(from, start + move * 60_000)));
   };
-  host.setAttribute('aria-label', `Glukose de seneste ${hours} timer. Brug venstre og højre pil for at aflæse værdier.`);
+  host.setAttribute('aria-label', `Glukose fra ${format.clock(from)} til ${format.clock(to)}. Brug venstre og højre pil for at aflæse værdier, og plus og minus for at zoome.`);
   host.replaceChildren(root);
+  // Aflæsningen bliver stående, når nye tal tegnes.
+  const at = Number(host.dataset.at);
+  if (at >= from && at <= to) show(at); else if (at) hide();
 }

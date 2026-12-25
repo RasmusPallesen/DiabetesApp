@@ -1,6 +1,7 @@
 import { drawChart, svg } from './chart.js';
 import { reservoirStage, wear } from './gear.js';
 import { initPush } from './push.js';
+import { MAX_HOURS, MIN_HOURS, bounds, pan, step, validHours, zoom } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 const MIN = 60_000;
@@ -12,7 +13,10 @@ let state = null;
 let clockOffset = 0; // telefonens ur kan gå forkert, så serverens tid bruges
 let lastContact = 0;
 let offline = false;
-let hours = Number(localStorage.getItem('hours')) || 3;
+let view = { hours: validHours(Number(localStorage.getItem('hours'))), back: 0 };
+const AHEAD = [0, 1, 2, 3, 4, 5, 6];
+const savedAhead = localStorage.getItem('ahead');
+let aheadChoice = savedAhead !== null && AHEAD.includes(Number(savedAhead)) ? Number(savedAhead) : 2;
 let format = null;
 let pushReady = false;
 let loadedVersion = null;
@@ -150,11 +154,35 @@ function render() {
 
   renderRange();
   renderLog();
-  for (const button of $('ranges').children) button.setAttribute('aria-pressed', String(Number(button.dataset.hours) === hours));
-  if (!isBedside() && !$('chart').matches(':hover, :focus')) {
-    drawChart($('chart'), $('readout'), state, { hours, now: t, format, showForecast: !stale && loopFresh && loop.prediction.length > 1 });
-  }
+  renderChart();
   alarm(stale ? 'stale' : zone, stale ? 'Ingen nye målinger' : `${zoneText}: ${value} mmol/L`);
+}
+
+// Timer frem på grafen. Uden en frisk prognose er der kun lidt luft til højre.
+function forecastHours() {
+  const last = state.readings.at(-1);
+  const { t, prediction } = state.loop;
+  const fresh = last && now() - last.t <= STALE && t !== null && now() - t <= STALE && prediction.length > 1;
+  return fresh ? Math.max(0, Math.min(aheadChoice, (prediction.at(-1).t - now()) / HOUR)) : 0;
+}
+const chartAhead = () => forecastHours() || view.hours * 0.03;
+
+function renderChart() {
+  if (!state || isBedside()) return;
+  for (const button of $('ranges').children) button.setAttribute('aria-pressed', String(!view.back && Number(button.dataset.hours) === view.hours));
+  $('ahead').value = String(aheadChoice);
+  $('to-now').hidden = !view.back;
+  $('zoom-in').disabled = view.hours <= MIN_HOURS;
+  $('zoom-out').disabled = view.hours >= MAX_HOURS;
+  const t = now();
+  const { from, to } = bounds(view, chartAhead());
+  drawChart($('chart'), $('readout'), state, { from: t + from * HOUR, to: t + to * HOUR, now: t, forecastTo: t + forecastHours() * HOUR, format });
+}
+
+function setView(next) {
+  view = next;
+  localStorage.setItem('hours', String(Math.round(view.hours * 100) / 100));
+  renderChart();
 }
 
 // En smal linje: hvor gammel, og hvor meget af levetiden der er brugt.
@@ -327,9 +355,63 @@ $('reload').addEventListener('click', async () => {
 $('ranges').addEventListener('click', (event) => {
   const value = Number(event.target.dataset.hours);
   if (!value) return;
-  hours = value;
-  localStorage.setItem('hours', hours);
-  render();
+  setView({ hours: value, back: 0 });
+});
+$('zoom-in').addEventListener('click', () => setView(step(view, chartAhead(), false)));
+$('zoom-out').addEventListener('click', () => setView(step(view, chartAhead(), true)));
+$('to-now').addEventListener('click', () => setView({ ...view, back: 0 }));
+$('ahead').addEventListener('change', () => {
+  aheadChoice = Number($('ahead').value);
+  localStorage.setItem('ahead', String(aheadChoice));
+  renderChart();
+});
+
+// To fingre zoomer og flytter grafen. Én finger aflæser værdier, og lodret rul virker som normalt.
+const chart = $('chart');
+const place = (clientX) => {
+  const box = chart.getBoundingClientRect();
+  return Math.min(1, Math.max(0, (clientX - box.left) / (box.width - 34)));
+};
+let pinch = null;
+const fingers = ({ touches: [a, b] }) => ({ gap: Math.max(20, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)), place: place((a.clientX + b.clientX) / 2) });
+chart.addEventListener('touchstart', (event) => {
+  if (event.touches.length !== 2 || !state) return;
+  event.preventDefault();
+  const start = fingers(event);
+  const ahead = chartAhead();
+  const { from, to } = bounds(view, ahead);
+  pinch = { view, ahead, gap: start.gap, at: from + start.place * (to - from) };
+  chart.dataset.pinching = '1';
+  delete chart.dataset.at;
+}, { passive: false });
+chart.addEventListener('touchmove', (event) => {
+  if (!pinch || event.touches.length !== 2) return;
+  event.preventDefault();
+  const current = fingers(event);
+  setView(zoom(pinch.view, pinch.ahead, pinch.gap / current.gap, pinch.at, current.place));
+}, { passive: false });
+for (const type of ['touchend', 'touchcancel']) chart.addEventListener(type, (event) => {
+  if (event.touches.length < 2) pinch = null;
+  if (!event.touches.length) delete chart.dataset.pinching;
+});
+// Pegefelt: knib zoomer, vandret rul flytter.
+chart.addEventListener('wheel', (event) => {
+  if (!state) return;
+  const ahead = chartAhead();
+  const { from, to } = bounds(view, ahead);
+  if (event.ctrlKey || event.metaKey) {
+    event.preventDefault();
+    const spot = place(event.clientX);
+    setView(zoom(view, ahead, Math.exp(Math.max(-50, Math.min(50, event.deltaY)) * 0.01), from + spot * (to - from), spot));
+  } else if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+    event.preventDefault();
+    setView(pan(view, (-event.deltaX / chart.clientWidth) * (to - from)));
+  }
+}, { passive: false });
+chart.addEventListener('keydown', (event) => {
+  if (event.ctrlKey || event.metaKey || !['+', '-'].includes(event.key) || !state) return;
+  event.preventDefault();
+  setView(step(view, chartAhead(), event.key === '-'));
 });
 
 async function refresh() {

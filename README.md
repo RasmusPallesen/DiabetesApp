@@ -13,6 +13,10 @@ Strømlinet visning af glukose, insulin og kulhydrater på diabetes.hookup.dk. I
 
 Loops indbyggede tjeneste "Nightscout" kan sende til en valgfri adresse. Appen svarer på de samme kald, så en Nightscout-server er ikke nødvendig. Data ligger i en SQLite-database på serveren i to år, så der kan laves rapporter. Loop sender selv op til 90 dages historik, når tjenesten tilsluttes.
 
+## Graf
+
+Knib med to fingre eller brug plus og minus for at zoome fra 1 til 24 timer. Træk med to fingre for at se tilbage; "Til nu" går tilbage. Under grafen vælges, om prognosen vises 0 til 6 timer frem. Valgene huskes på enheden.
+
 ## Rapport
 
 "Se rapport" på forsiden (`/rapport`) viser 7, 14, 30 eller 90 dage: tid i målområdet, gennemsnit, GMI, udsving, lave episoder, døgnprofil, insulin, kulhydrat og en oversigt dag for dag. Den kan udskrives eller gemmes som PDF. Enheder med varsler slået til får ugens rapport som varsel mandag kl. 8. Grænser og mål følger den internationale konsensus om tid i målområdet.
