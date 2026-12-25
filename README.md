@@ -15,7 +15,7 @@ Loops indbyggede tjeneste "Nightscout" kan sende til en valgfri adresse. Appen s
 
 ## Rapport
 
-"Se rapport" på forsiden (`/rapport`) viser 7, 14, 30 eller 90 dage: tid i målområdet, gennemsnit, GMI, udsving, lave episoder, døgnprofil, insulin, kulhydrat og en oversigt dag for dag. Den kan udskrives eller gemmes som PDF. Grænser og mål følger den internationale konsensus om tid i målområdet.
+"Se rapport" på forsiden (`/rapport`) viser 7, 14, 30 eller 90 dage: tid i målområdet, gennemsnit, GMI, udsving, lave episoder, døgnprofil, insulin, kulhydrat og en oversigt dag for dag. Den kan udskrives eller gemmes som PDF. Enheder med varsler slået til får ugens rapport som varsel mandag kl. 8. Grænser og mål følger den internationale konsensus om tid i målområdet.
 
 Appen modtager kun. Den kan ikke sende bolus, kulhydrater eller tilsidesættelser til Loop, og den kan ikke bruges til at gendanne Loops indstillinger.
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createECDH, createPublicKey, verify } from 'node:crypto';
 import { encrypt, newVapidKeys, validSubscription, vapidHeader } from '../lib/webpush.js';
 import { Push } from '../lib/push.js';
-import { Alerter, currentAlerts } from '../lib/alerts.js';
+import { Alerter, currentAlerts, weeklyAlert, weeklyKey } from '../lib/alerts.js';
 import { Store } from '../lib/store.js';
 import { loadConfig } from '../lib/config.js';
 import { buildState } from '../lib/state.js';
@@ -73,8 +73,9 @@ function alerter(respond = () => 201) {
   let state = {};
   const store = new Store(':memory:');
   const push = new Push(':memory:', { subject: 'https://eksempel.dk', now: () => now, fetch: async (url, o) => { const status = respond(url); if (status < 300) sent.push(o.headers.topic); return new Response(null, { status }); } });
-  const a = new Alerter({ poller: { state: () => at(now, state) }, store, push });
-  return { push, sent, run: async (minutes, s) => { now += minutes * MIN; state = s; const before = sent.length; await a.check(); return sent.length - before; } };
+  const poller = { state: () => at(now, state), report: () => ({ summary: null }) };
+  const a = new Alerter({ poller, store, push });
+  return { push, poller, sent, run: async (minutes, s) => { now += minutes * MIN; state = s; const before = sent.length; await a.check(); return sent.length - before; } };
 }
 
 test('gentager passende og larmer ikke omkring grænsen', async () => {
@@ -105,6 +106,33 @@ test('mislykket afsendelse prøves igen, og afmeldte enheder fjernes', async () 
   status = 410;
   await run(5, { v: 2.5 });
   assert.equal(push.devices().length, 0);
+});
+
+test('ugerapporten kommer mandag kl. 8 dansk tid, og kun én gang', async () => {
+  const zone = 'Europe/Copenhagen';
+  assert.equal(weeklyKey(Date.parse('2026-12-28T06:59:00Z'), zone), null);
+  assert.equal(weeklyKey(Date.parse('2026-12-28T07:00:00Z'), zone), 'report-2026-12-28');
+  assert.equal(weeklyKey(Date.parse('2026-07-06T06:00:00Z'), zone), 'report-2026-07-06', 'sommertid');
+  assert.equal(weeklyKey(Date.parse('2026-12-29T09:00:00Z'), zone), null);
+
+  const summary = { ranges: { inRange: 74.6 }, mean: 8, coverage: 95 };
+  assert.equal(weeklyAlert('k', { summary, previous: { ranges: { inRange: 70 } }, lows: { count: 2 } }).body, 'I målområdet 75 % (ugen før 70 %), gennemsnit 8,0, 2 lave episoder.');
+  assert.equal(weeklyAlert('k', { summary: { ...summary, coverage: 40 }, previous: null, lows: { count: 0 } }).body, 'I målområdet 75 %, gennemsnit 8,0, ingen lave episoder. Kun målinger 40 % af tiden.');
+  assert.equal(weeklyAlert('k', { summary: null }), null);
+
+  const { push, sent, run, poller } = alerter();
+  push.add(device());
+  poller.report = () => ({ summary, previous: null, lows: { count: 1 } });
+  await run(0, {});
+  assert.deepEqual(sent, [], 'fredag');
+  await run(3 * 24 * 60, {});
+  await run(1, {});
+  assert.deepEqual(sent, ['report']);
+  await run(7 * 24 * 60, {});
+  assert.deepEqual(sent, ['report', 'report']);
+  poller.report = () => { throw new Error('prøve'); };
+  await run(7 * 24 * 60, { v: 2.5 });
+  assert.deepEqual(sent.at(-1), 'glucose', 'fejl i rapporten stopper ikke andre varsler');
 });
 
 test('tilmelding kræver login', async (t) => {
