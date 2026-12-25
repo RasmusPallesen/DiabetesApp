@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { runs } from '../public/chart.js';
 import { bounds, pan, step, validHours, zoom } from '../public/view.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} er ikke ${b}`);
@@ -30,4 +31,10 @@ test('knapperne følger faste trin og bliver ved nu', () => {
 
 test('gemte værdier kontrolleres', () => {
   assert.deepEqual([0, NaN, 50, 4.5].map((v) => validHours(v)), [3, 3, 3, 4.5]);
+});
+
+test('kurven brydes, hvor målinger mangler', () => {
+  const at = (...minutes) => minutes.map((m) => ({ t: m * 60_000, v: 6 }));
+  assert.deepEqual(runs(at(0, 5, 10, 25, 30, 50, 55)).map((r) => r.length), [5, 2], 'to manglende målinger er i orden');
+  assert.deepEqual(runs([]), []);
 });

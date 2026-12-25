@@ -102,6 +102,8 @@ dt { color: var(--muted); font-size: .9rem; }
 .lane { fill: var(--muted); font-size: 12px; }
 .mark { fill: var(--ink); font-size: 12px; font-weight: 600; }
 .dot-in { fill: var(--in); } .dot-high { fill: var(--high); } .dot-low { fill: var(--low); }
+.curve { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; stroke-opacity: .65; }
+.stop-in { stop-color: var(--in); } .stop-high { stop-color: var(--high); } .stop-low { stop-color: var(--low); }
 .forecast { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 1 6; stroke-linecap: round; }
 .now-line { stroke: var(--muted); }
 .carb { fill: var(--ink); }

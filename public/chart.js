@@ -8,6 +8,16 @@ export function svg(name, attributes = {}, text) {
   return node;
 }
 
+// Målinger i ubrudte stykker. Mangler mere end to målinger i træk, brydes kurven, så den ikke viser tal, der aldrig er målt.
+export function runs(readings) {
+  const list = [];
+  readings.forEach((r, i) => {
+    if (i === 0 || r.t - readings[i - 1].t > 16 * 60_000) list.push([]);
+    list.at(-1).push(r);
+  });
+  return list;
+}
+
 const near = (rows, t, within) => {
   let best = null;
   for (const row of rows) if (Math.abs(row.t - t) <= within && (!best || Math.abs(row.t - t) < Math.abs(best.t - t))) best = row;
@@ -50,7 +60,16 @@ export function drawChart(host, readout, state, { from, to, now, forecastTo, for
   if (now >= from && now <= to) add('line', { x1: x(now), x2: x(now), y1: plot.top, y2: lanes.basalBottom, class: 'now-line' });
 
   if (forecast.length > 1) add('path', { class: 'forecast', d: 'M' + forecast.map((p) => `${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join('L') });
-  const radius = Math.min(4.5, Math.max(2.2, ((width - right) / hours / 12) * 0.45));
+  // Kurven har samme farver som prikkerne og skifter præcis ved grænserne.
+  const edge = (v) => (y(v) - plot.top) / (plot.bottom - plot.top);
+  const colors = add('linearGradient', { id: 'curve-colors', gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: plot.top, y2: plot.bottom });
+  for (const [offset, zone] of [[edge(high), 'high'], [edge(high), 'in'], [edge(low), 'in'], [edge(low), 'low']]) colors.append(svg('stop', { offset, class: `stop-${zone}` }));
+  // Målingen lige før udsnittet er med, så kurven når helt ud til kanten.
+  const before = state.readings.findLast((r) => r.t < from);
+  for (const run of runs(before ? [before, ...readings] : readings)) {
+    if (run.length > 1) add('path', { class: 'curve', stroke: 'url(#curve-colors)', d: 'M' + run.map((r) => `${x(r.t).toFixed(1)} ${y(r.v).toFixed(1)}`).join('L') });
+  }
+  const radius = Math.min(4.5, Math.max(1.5, ((width - right) / hours / 12) * 0.36));
   for (const r of readings) {
     add('circle', { cx: x(r.t).toFixed(1), cy: y(r.v).toFixed(1), r: radius, class: r.v < low ? 'dot-low' : r.v > high ? 'dot-high' : 'dot-in' });
   }
