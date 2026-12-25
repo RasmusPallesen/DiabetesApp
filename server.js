@@ -4,6 +4,8 @@ import { pathToFileURL } from 'node:url';
 import { loadConfig } from './lib/config.js';
 import { Auth } from './lib/auth.js';
 import { Poller } from './lib/poller.js';
+import { Store } from './lib/store.js';
+import { LoopReceiver } from './lib/loop.js';
 
 const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -31,8 +33,9 @@ async function readJson(req) {
   try { return JSON.parse(body); } catch { return null; }
 }
 
-export function createApp(config, poller) {
+export function createApp(config, poller, store) {
   const auth = config.demo ? null : new Auth(config);
+  const loop = store ? new LoopReceiver(config.loopSecret, store) : null;
   const handle = async (req, res) => {
     const send = (status, body = '', headers = {}) => res.writeHead(status, { ...HEADERS, ...headers }).end(body);
     const json = (status, data, headers) => send(status, JSON.stringify(data), { 'content-type': 'application/json', ...headers });
@@ -54,6 +57,8 @@ export function createApp(config, poller) {
       const [file, type] = FILES[pathname];
       return send(200, await readFile(new URL(`./public/${file}`, import.meta.url)), { 'content-type': type });
     }
+    const reply = await loop?.handle(req, pathname);
+    if (reply) return json(...reply);
     return send(404);
   };
   return createServer((req, res) => {
@@ -67,7 +72,12 @@ export function createApp(config, poller) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const config = loadConfig();
-  const poller = new Poller(config);
-  createApp(config, poller).listen(config.port, () => console.log(`Kører på port ${config.port}${config.demo ? ' med demodata' : ''}`));
+  const store = config.demo ? null : new Store(config.databasePath);
+  if (store) {
+    store.prune();
+    setInterval(() => store.prune(), 6 * 3_600_000);
+  }
+  const poller = new Poller(config, { store });
+  createApp(config, poller, store).listen(config.port, () => console.log(`Kører på port ${config.port}${config.demo ? ' med demodata' : ''}`));
   poller.start();
 }

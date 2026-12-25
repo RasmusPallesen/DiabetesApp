@@ -30,18 +30,19 @@ ask() { # navn, tekst, standardværdi, skjult
   printf -v "$1" '%s' "$value"
 }
 
-if [ ! -f .env ]; then
+if [ -f .env ]; then
+  grep -q '^LOOP_SECRET=' .env || die ".env er fra den tidligere udgave. Kør 'mv .env .env.gammel' og prøv igen"
+else
   ask APP_PASSWORD "Vælg en adgangskode til appen (mindst 12 tegn)" "" hidden
   [ "${#APP_PASSWORD}" -ge 12 ] || die "adgangskoden skal være på mindst 12 tegn"
   ask APP_TITLE "Navn øverst i appen" "Glukose"
-  ask NIGHTSCOUT_URL "Nightscout-adresse (https://...)" ""
-  ask NIGHTSCOUT_TOKEN "Nightscout-token (tom, hvis siden kan læses uden)" "" hidden
-  ask DEXCOM_USERNAME "Dexcom-brugernavn (tom for kun at bruge Nightscout)" ""
+  LOOP_SECRET="$(od -An -N10 -tx1 /dev/urandom | tr -d ' \n')"
+  ask DEXCOM_USERNAME "Dexcom-brugernavn (tom for kun at bruge Loop)" ""
   DEXCOM_PASSWORD=""
   [ -z "$DEXCOM_USERNAME" ] || ask DEXCOM_PASSWORD "Dexcom-adgangskode" "" hidden
   (
     umask 077
-    for name in APP_PASSWORD APP_TITLE NIGHTSCOUT_URL NIGHTSCOUT_TOKEN DEXCOM_USERNAME DEXCOM_PASSWORD; do
+    for name in APP_PASSWORD APP_TITLE LOOP_SECRET DEXCOM_USERNAME DEXCOM_PASSWORD; do
       printf "%s='%s'\n" "$name" "${!name}"
     done > .env
   )
@@ -75,5 +76,9 @@ if ! caddy validate --config "$CADDYFILE" >"$backup/log" 2>&1; then
 fi
 systemctl reload caddy
 rm -rf "$backup"
+echo
 echo "Færdig: https://$DOMAIN"
-docker compose logs --tail 5
+echo
+echo "Skriv dette i Loop under Services > Nightscout:"
+echo "  Site URL:   https://$DOMAIN"
+echo "  API Secret: $(sed -n "s/^LOOP_SECRET='\(.*\)'$/\1/p" .env)"

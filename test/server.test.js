@@ -6,7 +6,7 @@ import { Poller } from '../lib/poller.js';
 import { DexcomClient, parseReading } from '../lib/dexcom.js';
 
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status });
-const env = { APP_PASSWORD: 'en-lang-testkode', NIGHTSCOUT_URL: 'https://ns.example/', NIGHTSCOUT_TOKEN: 'tok' };
+const env = { APP_PASSWORD: 'en-lang-testkode', LOOP_SECRET: 'loop-hemmelighed-123' };
 
 async function serve(t, config, poller) {
   const server = createApp(config, poller).listen(0);
@@ -30,14 +30,14 @@ test('data kræver login, og siden selv lækker intet', async (t) => {
   assert.match(cookie, /HttpOnly; SameSite=Lax;.*Secure/);
   const state = await fetch(`${base}/api/state`, { headers: { cookie: cookie.split(';')[0] } });
   assert.equal(state.status, 200);
-  assert.ok(!(await state.text()).includes('tok"'));
+  assert.ok(!(await state.text()).includes(env.LOOP_SECRET));
   for (let i = 0; i < 8; i++) await login('forkert');
   assert.equal((await login(env.APP_PASSWORD)).status, 429);
 });
 
-test('opstart afvises uden adgangskode eller datakilde', () => {
+test('opstart afvises uden adgangskode eller nøgle til Loop', () => {
   assert.throws(() => loadConfig({ ...env, APP_PASSWORD: 'kort' }), /APP_PASSWORD/);
-  assert.throws(() => loadConfig({ APP_PASSWORD: env.APP_PASSWORD }), /datakilde/);
+  assert.throws(() => loadConfig({ APP_PASSWORD: env.APP_PASSWORD }), /LOOP_SECRET/);
 });
 
 test('Dexcom: fornyer udløbet session', async () => {
@@ -71,25 +71,4 @@ test('Dexcom: afvist login gentages ikke med det samme', async () => {
   now = 31 * 60_000;
   await assert.rejects(client.readings());
   assert.equal(calls, 2);
-});
-
-test('falder Dexcom ud, vises Nightscouts målinger og fejlen', async () => {
-  const now = Date.parse('2026-12-25T10:00:00Z');
-  const config = loadConfig({ ...env, DEXCOM_USERNAME: 'u', DEXCOM_PASSWORD: 'p' });
-  const poller = new Poller(config, {
-    now: () => now,
-    fetch: async (url) => {
-      const u = String(url);
-      if (u.includes('dexcom.com')) return reply({ Code: 'ServiceDown' }, 503);
-      assert.equal(new URL(u).searchParams.get('token'), 'tok');
-      if (u.includes('entries')) return reply([{ type: 'sgv', date: now - 60_000, sgv: 108, direction: 'Flat' }]);
-      if (u.includes('profile')) return reply(null);
-      return reply([]);
-    },
-  });
-  await poller.pollOnce();
-  const state = poller.state();
-  assert.equal(state.readings[0].v, 6);
-  assert.match(state.sources.dexcom.error, /ServiceDown/);
-  assert.equal(state.sources.nightscout.error, null);
 });

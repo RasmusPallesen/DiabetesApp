@@ -1,0 +1,124 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { createApp } from '../server.js';
+import { loadConfig } from '../lib/config.js';
+import { Poller } from '../lib/poller.js';
+import { Store } from '../lib/store.js';
+
+// Formater og rækkefølge følger LoopKit/NightscoutKit og LoopKit/NightscoutService.
+const NOW = Date.parse('2026-12-25T10:00:00Z');
+const MIN = 60_000;
+const iso = (minutes) => new Date(NOW + minutes * MIN).toISOString().replace('.000', '');
+const env = { APP_PASSWORD: 'en-lang-testkode', LOOP_SECRET: 'loop-hemmelighed-123' };
+const sha1 = (s) => createHash('sha1').update(s).digest('hex');
+
+async function setup(t, extra = {}, fetchStub) {
+  const config = loadConfig({ ...env, ...extra });
+  const store = new Store(':memory:', () => NOW);
+  const poller = new Poller(config, { now: () => NOW, store, fetch: fetchStub });
+  const server = createApp(config, poller, store).listen(0);
+  await new Promise((r) => server.once('listening', r));
+  t.after(() => { server.close(); store.close(); });
+  const call = (method, path, body, secret = env.LOOP_SECRET) => fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', accept: 'application/json', 'api-secret': sha1(secret) },
+    body: body && JSON.stringify(body),
+  });
+  const send = async (method, path, body) => {
+    const res = await call(method, path, body);
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  return { call, send, store, poller };
+}
+
+const bolus = (over) => ({ created_at: iso(-10), timestamp: iso(-10), enteredBy: 'loop://iPhone', eventType: 'Correction Bolus', type: 'normal', syncIdentifier: '74656d70', insulin: 1, programmed: 5, unabsorbed: 0, duration: 1.5, automatic: false, ...over });
+
+test('kun den rigtige nøgle giver adgang', async (t) => {
+  const { call } = await setup(t);
+  assert.equal((await call('GET', '/api/v1/experiments/test')).status, 200);
+  assert.equal((await call('GET', '/api/v1/experiments/test', null, 'forkert')).status, 401);
+  assert.equal((await call('POST', '/api/v1/entries', [], 'forkert')).status, 401);
+  assert.equal((await call('GET', '/api/v1/entries')).status, 404);
+  assert.equal((await call('POST', '/api/v1/constructor', [])).status, 404);
+});
+
+test('en hel omgang fra Loop ender på skærmen', async (t) => {
+  const { send, poller } = await setup(t);
+  assert.equal(poller.state().sources.loop.okAt, null);
+  const entries = [10, 5, 0].map((m, i) => ({ date: NOW - m * MIN + 0.25, dateString: iso(-m), device: 'Dexcom', type: 'sgv', sgv: 108 + i * 9, trend: 4, direction: 'Flat' }));
+  assert.equal((await send('POST', '/api/v1/entries', entries)).length, 3);
+  await send('POST', '/api/v1/profile', [{ defaultProfile: 'Default', startDate: iso(-9000), mills: '1', units: 'mmol/L', loopSettings: { deviceToken: 'fortroligt' }, store: { Default: { timezone: 'ETC/GMT-1', basal: [{ time: '00:00', value: 0.7, timeAsSeconds: 0 }] } } }]);
+  await send('POST', '/api/v1/devicestatus', [{
+    device: 'loop://iPhone', created_at: iso(0),
+    loop: { name: 'Loop', version: '3.14', timestamp: iso(0), iob: { timestamp: iso(0), iob: 2.25 }, cob: { timestamp: iso(0), cob: 18 }, predicted: { startDate: iso(0), values: [126, 144] }, enacted: { rate: 0 } },
+    pump: { clock: iso(0), pumpID: 'x', reservoir: 40.5, suspended: false }, uploader: { name: 'iPhone', battery: 77 }, override: { timestamp: iso(0), active: false },
+  }]);
+  await send('POST', '/api/v1/treatments', [
+    { eventType: 'Temp Basal', created_at: iso(-20), temp: 'absolute', rate: 1.4, absolute: 1.4, duration: 30, automatic: true, syncIdentifier: 'b1' },
+    { eventType: 'Site Change', created_at: iso(-600), enteredBy: 'loop://iPhone' },
+    { eventType: 'Sensor Start', created_at: iso(-3000), notes: 'SensorID: 1' },
+  ]);
+  const s = poller.state();
+  assert.deepEqual(s.readings.map((r) => r.v), [6, 6.5, 7]);
+  assert.deepEqual([s.loop.iob, s.loop.cob, s.loop.pump.reservoir, s.loop.phoneBattery, s.loop.failed], [2.25, 18, 40.5, 77, false]);
+  assert.equal(s.loop.prediction[1].v, 8);
+  assert.deepEqual([s.basal.at(-1).rate, s.basal[0].rate], [1.4, 0.7]);
+  assert.deepEqual([s.siteChanged, s.sensorStarted], [NOW - 600 * MIN, NOW - 3000 * MIN]);
+  assert.equal(s.sources.loop.okAt, NOW);
+});
+
+test('en bolus, der sendes igen som færdig, tælles kun én gang', async (t) => {
+  const { send, poller } = await setup(t);
+  const [first] = await send('POST', '/api/v1/treatments', [bolus()]);
+  const [second] = await send('POST', '/api/v1/treatments', [bolus({ insulin: 5 })]);
+  assert.equal(first._id, second._id);
+  assert.deepEqual(poller.state().boluses.map((b) => b.units), [5]);
+});
+
+test('kulhydrater kan rettes og slettes fra Loop', async (t) => {
+  const { send, poller } = await setup(t);
+  const carbs = { eventType: 'Carb Correction', created_at: iso(-30), carbs: 40, absorptionTime: 180, syncIdentifier: 'c1' };
+  const [{ _id }] = await send('POST', '/api/v1/treatments', [carbs]);
+  await send('PUT', '/api/v1/treatments', { ...carbs, _id, carbs: 55, created_at: iso(-25) });
+  assert.deepEqual(poller.state().carbs.map((c) => [c.grams, c.t]), [[55, NOW - 25 * MIN]]);
+  await send('DELETE', `/api/v1/treatments/${_id}`);
+  assert.deepEqual(poller.state().carbs, []);
+});
+
+test('svaret har altid samme antal og rækkefølge, også med en ulæselig række', async (t) => {
+  const { send, poller, call } = await setup(t);
+  const ids = await send('POST', '/api/v1/treatments', [bolus({ syncIdentifier: 'a' }), { created_at: 'vrøvl' }, bolus({ syncIdentifier: 'b' })]);
+  assert.equal(ids.length, 3);
+  assert.equal(ids[1]._id, 'NA');
+  assert.equal(poller.state().boluses.length, 2);
+  assert.equal((await call('POST', '/api/v1/treatments', 'tekst')).status, 400);
+});
+
+test('en portion på 1000 målinger kan modtages', async (t) => {
+  const { send, store } = await setup(t);
+  const rows = Array.from({ length: 1000 }, (_, i) => ({ type: 'sgv', date: NOW - i * 5 * MIN, sgv: 120, direction: 'Flat' }));
+  assert.equal((await send('POST', '/api/v1/entries', rows)).length, 1000);
+  await send('POST', '/api/v1/entries', rows);
+  assert.equal(store.since('entry', 0).length, 1000);
+});
+
+test('oprydning fjerner gammelt, men beholder den gældende profil', async (t) => {
+  const { store } = await setup(t);
+  const old = NOW - 200 * 24 * 60 * MIN;
+  store.save('entry', [{ id: 'gammel', t: old, body: {} }, { id: 'ny', t: NOW, body: {} }]);
+  store.save('profile', [{ id: 'p0', t: old - 1, body: { n: 0 } }, { id: 'p1', t: old, body: { n: 1 } }]);
+  store.prune();
+  assert.equal(store.since('entry', 0).length, 1);
+  assert.deepEqual(store.since('profile', 0), [{ n: 1 }]);
+});
+
+test('falder Dexcom ud, bruges glukosen fra Loop', async (t) => {
+  const { send, poller } = await setup(t, { DEXCOM_USERNAME: 'u', DEXCOM_PASSWORD: 'p' }, async () => new Response('{"Code":"ServiceDown"}', { status: 503 }));
+  await send('POST', '/api/v1/entries', [{ type: 'sgv', date: NOW - MIN, sgv: 108, direction: 'Flat' }]);
+  await poller.pollOnce();
+  const s = poller.state();
+  assert.equal(s.readings[0].v, 6);
+  assert.match(s.sources.dexcom.error, /ServiceDown/);
+});

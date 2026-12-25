@@ -102,8 +102,8 @@ function render() {
   if (loop.pump?.suspended && loopFresh) problems.push('Pumpen er sat på pause.');
   if (loop.t !== null && !loopFresh) problems.push(`Loop har ikke kørt i ${minutes(loopAge)}.`);
   else if (loop.failed) problems.push('Loops seneste kørsel fejlede.');
-  const names = { dexcom: 'Dexcom', nightscout: 'Nightscout' };
-  for (const [name, source] of Object.entries(state.sources)) if (source.error) problems.push(`${names[name]}: ${source.error}.`);
+  if (state.sources.dexcom?.error) problems.push(`Dexcom: ${state.sources.dexcom.error}.`);
+  if (state.sources.loop && state.sources.loop.okAt === null) problems.push('Loop er ikke forbundet endnu.');
   $('problem').hidden = !problems.length;
   if ($('problem').textContent !== problems.join(' ')) $('problem').textContent = problems.join(' ');
 

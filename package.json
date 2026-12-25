@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.9" },
+  "engines": { "node": ">=22.13" },
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
     "demo": "DEMO=1 node server.js",

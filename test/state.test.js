@@ -10,7 +10,7 @@ test('samme måling fra to kilder vises én gang, og Dexcom vinder', () => {
   const dexcom = [{ t: T, mgdl: 126, trend: 'FortyFiveUp', source: 'dexcom' }];
   const entries = [{ date: T - 20_000, sgv: 125, direction: 'Flat' }, { date: T - 5 * MIN, sgv: 117, direction: 'Flat' }];
   const merged = mergeReadings(dexcom, entries);
-  assert.deepEqual(merged.map((r) => [r.v, r.source]), [[6.5, 'nightscout'], [7, 'dexcom']]);
+  assert.deepEqual(merged.map((r) => [r.v, r.source]), [[6.5, 'loop'], [7, 'dexcom']]);
   assert.equal(delta(merged), 0.5);
 });
 

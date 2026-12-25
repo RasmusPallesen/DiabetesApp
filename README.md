@@ -8,18 +8,28 @@ Strømlinet visning af glukose, insulin og kulhydrater på diabetes.hookup.dk. I
 
 | Kilde | Leverer | Hvordan |
 |---|---|---|
-| Dexcom | Glukose og trendpil | Dexcom Share, hvert 5. minut |
-| Loop | Insulin, kulhydrater, basal, prognose, pumpe | Loop afleverer til Nightscout, og appen læser det derfra |
+| Loop | Insulin, kulhydrater, basal, prognose, pumpe og glukose | Loop sender direkte til appen |
+| Dexcom (valgfri) | Glukose og trendpil | Appen henter fra Dexcom Share, også når Loop-telefonen er uden net |
 
-Loop har ingen grænseflade, som en hjemmeside kan læse direkte. Derfor skal Nightscout blive ved med at køre. Svarer Dexcom ikke, bruges glukosemålingerne fra Nightscout.
+Loops indbyggede tjeneste "Nightscout" kan sende til en valgfri adresse. Appen svarer på de samme kald, så en Nightscout-server er ikke nødvendig. Data ligger i en SQLite-database på serveren i 90 dage.
+
+Appen modtager kun. Den kan ikke sende bolus, kulhydrater eller tilsidesættelser til Loop, og den kan ikke bruges til at gendanne Loops indstillinger.
 
 Dexcom Share er uofficiel og kan ændre sig uden varsel. Dexcoms officielle API leverer data med timers forsinkelse.
+
+## Forbind Loop
+
+1. Notér adressen og API Secret på den nuværende Nightscout, så I kan skifte tilbage.
+2. Slet tjenesten Nightscout under Services i Loop, og tilføj den igen.
+3. Skriv `https://diabetes.hookup.dk` som Site URL og `LOOP_SECRET` fra `.env` som API Secret.
+
+Slet og tilføj, i stedet for kun at rette adressen. Så sender Loop også de data og den basalprofil, der allerede ligger på telefonen. Loop kan kun sende til én Nightscout-adresse ad gangen.
 
 ## Prøv med opdigtede data
 
     npm run demo
 
-Åbn derefter http://localhost:3000. Kræver Node 22.9 eller nyere og ingen pakker.
+Åbn derefter http://localhost:3000. Kræver Node 22.13 eller nyere og ingen pakker.
 
 ## Installér på serveren
 
@@ -29,7 +39,7 @@ DNS: `diabetes.hookup.dk` skal have en A-record til serveren.
     cd /opt/diabetesapp
     bash deploy/install.sh
 
-Scriptet spørger efter adgangskoderne og gemmer dem i `.env` på serveren. Opdatering: `git pull && bash deploy/install.sh`. Andre indstillinger, fx grænser, står i `.env.example`.
+Scriptet spørger efter adgangskoderne, gemmer dem i `.env` på serveren og viser, hvad der skal skrives i Loop. Opdatering: `git pull && bash deploy/install.sh`. Andre indstillinger, fx grænser, står i `.env.example`.
 
 ## Test
 
