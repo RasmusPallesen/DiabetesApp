@@ -183,3 +183,16 @@ test('et skift, Loop ikke har sendt, kan angives i appen', async (t) => {
   await send('POST', '/api/v1/entries', [{ type: 'sgv', date: NOW, sgv: 108, device: 'LoopKit MockCGMManager MockCGMManager' }]);
   assert.equal(poller.state().simulatedCgm, true);
 });
+
+test('nyt skift fra Loop overtager alderen selv, også efter et angivet tidspunkt', async (t) => {
+  const { send, store, poller } = await setup(t);
+  const ages = () => { const s = poller.state(); return [s.siteChanged, s.sensorStarted].map((x) => (NOW - x) / 60 / MIN); };
+  await send('POST', '/api/v1/treatments', [{ eventType: 'Site Change', created_at: iso(-60 * 60) }, { eventType: 'Sensor Start', created_at: iso(-200 * 60) }]);
+  assert.deepEqual(ages(), [60, 200]);
+  store.setChange('pump', NOW - 30 * 60 * MIN);
+  store.setChange('cgm', NOW - 100 * 60 * MIN);
+  assert.deepEqual(ages(), [30, 100]);
+  await send('POST', '/api/v1/treatments', [{ eventType: 'Site Change', created_at: iso(-60) }, { eventType: 'Sensor Start', created_at: iso(-120) }]);
+  assert.deepEqual(ages(), [1, 2]);
+  assert.deepEqual(poller.state().manualChange, { pump: false, cgm: false });
+});

@@ -152,7 +152,7 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
 
 @media (min-width: 820px) {
   #app { grid-template-columns: 310px 1fr; grid-template-rows: repeat(9, auto); column-gap: 2.5rem; align-items: start;
-    grid-template-areas: "head head" "testing testing" "alert alert" "notice notice" "now history" "loop history" "day history" "day wear" "gear log" "push push"; }
+    grid-template-areas: "head head" "testing testing" "alert alert" "notice notice" "now wear" "now history" "loop history" "day history" "gear log" "push push"; }
   header { grid-area: head; }
   #testing { grid-area: testing; }
   #problem { grid-area: alert; }
