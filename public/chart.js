@@ -24,9 +24,12 @@ const near = (rows, t, within) => {
   return best;
 };
 
+// Bredden af feltet med y-aksens tal.
+export const AXIS = 24;
+
 export function drawChart(host, readout, state, { from, to, now, forecastTo, format }) {
   const width = host.clientWidth;
-  const right = 34;
+  const right = AXIS;
   const plot = { top: 10, bottom: 258 };
   const lanes = { carbs: 286, bolus: 316, basalTop: 334, basalBottom: 366 };
   const height = 392;
@@ -35,7 +38,7 @@ export function drawChart(host, readout, state, { from, to, now, forecastTo, for
   const readings = state.readings.filter((r) => r.t >= from && r.t <= to);
   const forecast = state.loop.prediction.filter((p) => p.t >= Math.max(from, now - 5 * 60_000) && p.t <= Math.min(to, forecastTo));
   const max = Math.max(16, ...[...readings, ...forecast].map((r) => r.v + 1));
-  const min = 2;
+  const min = 0;
   const y = (v) => plot.bottom - ((Math.max(min, v) - min) / (max - min)) * (plot.bottom - plot.top);
   const { low, high } = state.limits;
 
@@ -54,8 +57,9 @@ export function drawChart(host, readout, state, { from, to, now, forecastTo, for
   // Målområde
   add('rect', { x: 0, width: width - right, y: y(high), height: y(low) - y(high), class: 'band' });
   for (const v of [low, high]) add('line', { x1: 0, x2: width - right, y1: y(v), y2: y(v), class: 'limit' });
-  for (const v of [low, high, 14, 18, 22].filter((v) => v <= max - 0.5)) {
-    add('text', { x: width - right + 7, y: y(v) + 4, class: 'tick' }, format.number(v, v % 1 ? 1 : 0));
+  add('line', { x1: 0, x2: width - right, y1: y(min), y2: y(min), class: 'grid' });
+  for (const v of [min, low, high, 14, 18, 22].filter((v) => v <= max - 0.5)) {
+    add('text', { x: width - right + 5, y: y(v) + 4, class: 'tick' }, format.number(v, v % 1 ? 1 : 0));
   }
   if (now >= from && now <= to) add('line', { x1: x(now), x2: x(now), y1: plot.top, y2: lanes.basalBottom, class: 'now-line' });
 
@@ -72,6 +76,12 @@ export function drawChart(host, readout, state, { from, to, now, forecastTo, for
   const radius = Math.min(4.5, Math.max(1.5, ((width - right) / hours / 12) * 0.36));
   for (const r of readings) {
     add('circle', { cx: x(r.t).toFixed(1), cy: y(r.v).toFixed(1), r: radius, class: r.v < low ? 'dot-low' : r.v > high ? 'dot-high' : 'dot-in' });
+  }
+
+  // Navnene står, hvor der er tomt efter nu. Ellers til venstre og bag ved data, så intet nyt dækkes.
+  const roomy = x(to) - x(now) >= 48;
+  for (const [text, ly] of [['Mad', lanes.carbs + 4], ['Bolus', lanes.bolus + 4], ['Basal', lanes.basalBottom - 4]]) {
+    add('text', { x: roomy ? width - right - 4 : 2, y: ly, 'text-anchor': roomy ? 'end' : 'start', class: 'lane' }, text);
   }
 
   // Kulhydrat og bolus: tekst kun hvor der er plads
@@ -110,11 +120,6 @@ export function drawChart(host, readout, state, { from, to, now, forecastTo, for
     }
     add('path', { d: line, class: 'basal-line' });
   }
-  const laneName = (text, ly) => add('text', { x: width, y: ly, 'text-anchor': 'end', class: 'lane' }, text);
-  laneName('Mad', lanes.carbs + 4);
-  laneName('Bolus', lanes.bolus + 4);
-  laneName('Basal', lanes.basalBottom - 4);
-
   const cursor = add('line', { y1: plot.top, y2: lanes.basalBottom, class: 'cursor', visibility: 'hidden' });
   const legend = forecast.length > 1 ? 'Prikket linje: Loops prognose' : '';
   readout.textContent = legend;

@@ -1,4 +1,4 @@
-import { drawChart, svg } from './chart.js';
+import { AXIS, drawChart, svg } from './chart.js';
 import { reservoirStage, wear } from './gear.js';
 import { initPush } from './push.js';
 import { MAX_HOURS, MIN_HOURS, bounds, pan, step, validHours, zoom } from './view.js';
@@ -427,7 +427,7 @@ $('ahead').addEventListener('change', () => {
 const chart = $('chart');
 const place = (clientX) => {
   const box = chart.getBoundingClientRect();
-  return Math.min(1, Math.max(0, (clientX - box.left) / (box.width - 34)));
+  return Math.min(1, Math.max(0, (clientX - box.left) / (box.width - AXIS)));
 };
 let pinch = null;
 const fingers = ({ touches: [a, b] }) => ({ gap: Math.max(20, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)), place: place((a.clientX + b.clientX) / 2) });
