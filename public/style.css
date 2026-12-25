@@ -61,11 +61,14 @@ header button { padding: 0 .6rem; }
 #verdict strong { color: var(--zone); }
 #age { color: var(--muted); }
 
-#mode { display: inline-flex; align-items: center; gap: .4rem; font-size: .95rem; color: var(--muted); }
-#mode svg { flex: none; width: 18px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+#mode { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; }
+#mode svg { flex: none; width: 13px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
 #mode[data-mode="auto"] .open, #mode:not([data-mode="auto"]) .closed { display: none; }
-#mode[data-mode="auto"] { color: color-mix(in srgb, var(--in) 65%, var(--muted)); }
-#mode[data-mode^="manual"] { color: color-mix(in srgb, var(--high) 65%, var(--muted)); }
+/* Dæmpet med vilje: kan læses, men trækker ikke blikket fra tallet. */
+#mode { --quiet: color-mix(in srgb, var(--muted) var(--calm), var(--ground)); --calm: 78%; color: var(--quiet); }
+:root[data-theme="light"] #mode { --calm: 94%; }
+#mode[data-mode="auto"] { color: color-mix(in srgb, var(--in) 30%, var(--quiet)); }
+#mode[data-mode^="manual"] { color: color-mix(in srgb, var(--high) 35%, var(--quiet)); }
 
 dl { display: grid; }
 dt { color: var(--muted); font-size: .9rem; }
