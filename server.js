@@ -5,12 +5,16 @@ import { loadConfig } from './lib/config.js';
 import { Auth } from './lib/auth.js';
 import { Poller } from './lib/poller.js';
 import { Store } from './lib/store.js';
+import { Push } from './lib/push.js';
+import { Alerter } from './lib/alerts.js';
 import { LoopReceiver } from './lib/loop.js';
 
 const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/theme.js': ['theme.js', 'text/javascript; charset=utf-8'],
+  '/push.js': ['push.js', 'text/javascript; charset=utf-8'],
+  '/sw.js': ['sw.js', 'text/javascript; charset=utf-8'],
   '/gear.js': ['gear.js', 'text/javascript; charset=utf-8'],
   '/chart.js': ['chart.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
@@ -35,7 +39,7 @@ async function readJson(req) {
   try { return JSON.parse(body); } catch { return null; }
 }
 
-export function createApp(config, poller, store) {
+export function createApp(config, poller, store, push) {
   const auth = config.demo ? null : new Auth(config);
   const loop = store ? new LoopReceiver(config.loopSecret, store) : null;
   const handle = async (req, res) => {
@@ -54,6 +58,21 @@ export function createApp(config, poller, store) {
     if (req.method === 'GET' && pathname === '/api/state') {
       if (auth && !auth.check(req)) return json(401, { error: 'login' });
       return json(200, poller.state());
+    }
+    if (push && (pathname === '/api/push' || pathname.startsWith('/api/push/'))) {
+      if (!auth.check(req)) return json(401, { error: 'login' });
+      if (req.method === 'GET' && pathname === '/api/push') return json(200, { publicKey: push.vapid.publicKey });
+      if (req.method !== 'POST') return send(405);
+      if (!String(req.headers['content-type']).startsWith('application/json')) return send(415);
+      const data = await readJson(req);
+      if (pathname === '/api/push') return send(push.add(data) ? 204 : 400);
+      if (typeof data?.endpoint !== 'string') return send(400);
+      if (pathname === '/api/push/remove') { push.remove(data.endpoint); return send(204); }
+      if (pathname === '/api/push/test') {
+        const sent = await push.send({ kind: 'test', title: 'Prøvevarsel', body: 'Varsler virker på denne enhed.' }, data.endpoint);
+        return send(sent ? 204 : 502);
+      }
+      return send(404);
     }
     if (req.method === 'GET' && Object.hasOwn(FILES, pathname)) {
       const [file, type] = FILES[pathname];
@@ -80,8 +99,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     setInterval(() => store.prune(), 6 * 3_600_000);
   }
   const poller = new Poller(config, { store });
-  createApp(config, poller, store).listen(config.port, () => console.log(`Kører på port ${config.port}${config.demo ? ' med demodata' : config.test ? ' i testtilstand' : ''}`));
-  poller.start();
+  const push = store ? new Push(config.pushPath, { subject: config.publicUrl }) : null;
+  createApp(config, poller, store, push).listen(config.port, () => console.log(`Kører på port ${config.port}${config.demo ? ' med demodata' : config.test ? ' i testtilstand' : ''}`));
+  poller.start().then(() => { if (push) new Alerter({ poller, store, push, test: config.test }).start(); });
   // Docker stopper med SIGTERM. Luk databasen pænt i stedet for at blive slået ihjel.
-  process.once('SIGTERM', () => { store?.close(); process.exit(0); });
+  process.once('SIGTERM', () => { store?.close(); push?.close(); process.exit(0); });
 }

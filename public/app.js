@@ -1,5 +1,6 @@
 import { drawChart, svg } from './chart.js';
 import { wear } from './gear.js';
+import { initPush } from './push.js';
 
 const $ = (id) => document.getElementById(id);
 const MIN = 60_000;
@@ -13,6 +14,7 @@ let lastContact = 0;
 let offline = false;
 let hours = Number(localStorage.getItem('hours')) || 3;
 let format = null;
+let pushReady = false;
 
 const now = () => Date.now() + clockOffset;
 
@@ -292,6 +294,7 @@ async function refresh() {
     format ??= makeFormat(state.timeZone);
     $('login').hidden = true;
     $('app').hidden = false;
+    if (!pushReady && !state.demo) { pushReady = true; initPush(); }
   } catch {
     offline = true;
   }

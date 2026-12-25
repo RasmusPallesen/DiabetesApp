@@ -2,7 +2,7 @@
 
 Strømlinet visning af glukose, insulin og kulhydrater på diabetes.hookup.dk. Inspireret af Nightscout.
 
-**Appen er kun til overblik.** Den må ikke bruges til at dosere insulin efter, og den erstatter ikke alarmerne i Dexcom og Loop. Alarmlyden i appen virker kun, mens siden er åben.
+**Appen er kun til overblik.** Den må ikke bruges til at dosere insulin efter, og den erstatter ikke alarmerne i Dexcom og Loop. Alarmlyden i appen virker kun, mens siden er åben, og varsler på telefonen kan blive forsinket.
 
 ## Hvor data kommer fra
 
@@ -30,6 +30,21 @@ Slet og tilføj, i stedet for kun at rette adressen. Så sender Loop også de da
 Pumpen skiftes efter 72 timer og CGM-sensoren efter 10 dage. Appen varsler 8 og 24 timer før. Tiderne ændres i `.env` (se `.env.example`). Skiftene kommer fra Loop.
 
 Knappen Natbord viser kun tal og pil på sort. Adressen `/#natbord` åbner visningen direkte.
+
+## Varsler når appen er lukket
+
+Serveren tjekker hvert minut og sender krypterede varsler (Web Push) til de enheder, der har slået dem til nederst i appen. På iPhone skal siden først føjes til hjemmeskærmen og åbnes derfra.
+
+| Varsel | Gentages |
+|---|---|
+| Under 3,0 mmol/L | hvert 5. minut |
+| Under 3,9 mmol/L | hvert 15. minut, medmindre tallet stiger |
+| Over 14,0 mmol/L | hver time |
+| Ingen målinger i 20 minutter | hver time |
+| Loop har ikke kørt i 30 minutter | hver time |
+| Pumpe eller CGM skal snart skiftes, og når tiden er gået | én gang hver, kun kl. 7 til 22 |
+
+Lydløs og fokus kan holde varslerne tilbage, og de kommer ikke, hvis serveren eller internettet er nede. De erstatter ikke alarmerne i Dexcom og Loop.
 
 ## Test med en anden Loop
 
