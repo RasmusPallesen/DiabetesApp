@@ -35,7 +35,7 @@ Slet og tilføj, i stedet for kun at rette adressen. Så sender Loop også de da
 
 ## Automatisk eller manuel
 
-Under tallet står, om Loop kører automatisk eller manuelt (Closed Loop er slået fra). Loop sender indstillingen, når den ændres, og når tjenesten tilføjes. Loops egne doser viser også, at den er automatisk. Har Loop ikke meldt sig i 15 minutter, vises tilstanden som ukendt.
+Over tallet står, om Loop kører automatisk eller manuelt (Closed Loop er slået fra). Loop sender indstillingen, når den ændres, og når tjenesten tilføjes. Loops egne doser viser også, at den er automatisk. Har Loop ikke meldt sig i 15 minutter, vises tilstanden som ukendt.
 
 ## Udskiftning og natbord
 

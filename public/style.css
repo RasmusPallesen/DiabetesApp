@@ -53,20 +53,19 @@ header button { padding: 0 .6rem; }
 #now[data-zone="high"], #now[data-zone="urgent-high"] { --zone: var(--high); }
 #now[data-zone="stale"] { --zone: var(--muted); }
 #reading { display: flex; justify-content: center; align-items: center; gap: .6rem; color: var(--zone); }
-#value { font-size: clamp(6rem, 30vw, 9.5rem); line-height: 1.12; font-weight: 650; letter-spacing: -.045em; }
+#value { font-size: clamp(4.2rem, 21vw, 6.6rem); line-height: 1.12; font-weight: 650; letter-spacing: -.045em; }
 #now[data-zone="stale"] #value { text-decoration: line-through; text-decoration-thickness: 4px; opacity: .6; }
-#arrow, #arrow2 { width: clamp(3rem, 14vw, 4.2rem); fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
-#arrow2 { margin-left: -1.9rem; }
+#arrow, #arrow2 { width: clamp(2.1rem, 10vw, 2.9rem); fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+#arrow2 { margin-left: -1.55rem; }
 #verdict { font-size: 1.15rem; margin-top: .4rem; }
 #verdict strong { color: var(--zone); }
 #age { color: var(--muted); }
 
-#mode { display: inline-flex; align-items: center; gap: .4rem; margin-top: .35rem; font-size: .95rem; }
+#mode { display: inline-flex; align-items: center; gap: .4rem; font-size: .95rem; color: var(--muted); }
 #mode svg { flex: none; width: 18px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
 #mode[data-mode="auto"] .open, #mode:not([data-mode="auto"]) .closed { display: none; }
-#mode[data-mode="auto"] svg { color: var(--in); }
-#mode[data-mode^="manual"] { color: var(--high); font-weight: 600; }
-#mode[data-mode="unknown"] { color: var(--muted); }
+#mode[data-mode="auto"] { color: color-mix(in srgb, var(--in) 65%, var(--muted)); }
+#mode[data-mode^="manual"] { color: color-mix(in srgb, var(--high) 65%, var(--muted)); }
 
 dl { display: grid; }
 dt { color: var(--muted); font-size: .9rem; }
@@ -175,8 +174,8 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
   #gear-box { grid-area: gear; }
   #log-box { grid-area: log; }
   #reading { justify-content: flex-start; }
-  #value { font-size: 7.5rem; }
-  #arrow, #arrow2 { width: 3.4rem; }
+  #value { font-size: 5.2rem; }
+  #arrow, #arrow2 { width: 2.4rem; }
 }
 
 #push { display: grid; gap: .6rem; }
