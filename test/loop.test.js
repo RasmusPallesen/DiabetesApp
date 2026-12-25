@@ -156,3 +156,30 @@ test('en ny tilslutning påstår ikke, at der er over 50 enheder', async (t) => 
   await send('POST', '/api/v1/devicestatus', [{ created_at: iso(0), pump: { manufacturer: 'Insulet' } }]);
   assert.equal(poller.state().insulinLeft, null);
 });
+
+test('et skift, Loop ikke har sendt, kan angives i appen', async (t) => {
+  const { call, send, store, poller } = await setup(t);
+  const cookie = (await call('POST', '/api/login', { password: env.APP_PASSWORD })).headers.get('set-cookie').split(';')[0];
+  const base = (await call('GET', '/healthz')).url.replace('/healthz', '');
+  const change = async (body, headers = { cookie }) => (await fetch(`${base}/api/change`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) })).status;
+  const at = (hours) => NOW - hours * 60 * MIN;
+  const site = () => { const s = poller.state(); return [s.siteChanged, s.manualChange.pump]; };
+
+  assert.equal(await change({ kind: 'pump', t: at(20) }, {}), 401);
+  for (const body of [{ kind: 'x', t: at(1) }, { kind: 'pump', t: NOW + 1 }, { kind: 'pump', t: at(24 * 31) }, { kind: 'pump' }]) assert.equal(await change(body), 400);
+  assert.deepEqual(site(), [null, false]);
+  assert.equal(await change({ kind: 'pump', t: at(20) }), 204);
+  assert.deepEqual(site(), [at(20), true]);
+  assert.equal(poller.state().sensorStarted, null);
+
+  await send('POST', '/api/v1/treatments', [{ eventType: 'Site Change', created_at: iso(-90 * 60) }]);
+  assert.deepEqual(site(), [at(20), true], 'et ældre skift fra Loop ændrer intet');
+  await send('POST', '/api/v1/treatments', [{ eventType: 'Site Change', created_at: iso(-21 * 60) }]);
+  assert.deepEqual(site(), [at(21), false], 'samme skift: Loops tidspunkt er det rigtige');
+  assert.equal(await change({ kind: 'pump', t: at(50) }), 409);
+  assert.equal(await change({ kind: 'pump', t: null }), 204);
+  assert.equal(store.getMark('change-pump'), null);
+
+  await send('POST', '/api/v1/entries', [{ type: 'sgv', date: NOW, sgv: 108, device: 'LoopKit MockCGMManager MockCGMManager' }]);
+  assert.equal(poller.state().simulatedCgm, true);
+});

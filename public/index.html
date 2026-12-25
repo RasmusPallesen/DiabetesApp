@@ -115,5 +115,20 @@
     <p class="note">En telefon på lydløs eller i fokus kan holde varslerne tilbage. Behold alarmerne i Dexcom og Loop.</p>
   </section>
 </main>
+
+<dialog id="change-box" aria-labelledby="change-title">
+  <form id="change-form">
+    <h2 id="change-title"></h2>
+    <p id="change-why" class="note"></p>
+    <label for="change-time">Tidspunkt</label>
+    <input id="change-time" type="datetime-local" required>
+    <p id="change-error" role="alert"></p>
+    <div class="actions">
+      <button id="change-save">Gem</button>
+      <button id="change-cancel" type="button">Annuller</button>
+      <button id="change-remove" type="button">Fjern</button>
+    </div>
+  </form>
+</dialog>
 </body>
 </html>

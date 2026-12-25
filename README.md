@@ -35,7 +35,7 @@ Slet og tilføj, i stedet for kun at rette adressen. Så sender Loop også de da
 
 ## Udskiftning og natbord
 
-Pumpen skiftes efter 72 timer og CGM-sensoren efter 10 dage. Appen varsler 8 og 24 timer før. Tiderne ændres i `.env` (se `.env.example`). Skiftene kommer fra Loop.
+Pumpen skiftes efter 72 timer og CGM-sensoren efter 10 dage. Appen varsler 8 og 24 timer før. Tiderne ændres i `.env` (se `.env.example`). Skiftene kommer fra Loop, som kun sender dem, når en ny pumpe eller sensor startes. Mangler et skift, så tryk på alderen i appen, og angiv det selv. Slettes tjenesten i Loop og tilføjes igen, sender Loop de seneste 90 dages skift. Loops simulatorer melder ikke skift.
 
 Knappen Natbord viser kun tal og pil på sort. Adressen `/#natbord` åbner visningen direkte.
 

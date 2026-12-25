@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { loadConfig } from './lib/config.js';
 import { Auth } from './lib/auth.js';
 import { Poller } from './lib/poller.js';
-import { Store } from './lib/store.js';
+import { CHANGE_AGE, Store } from './lib/store.js';
 import { PERIODS } from './lib/report.js';
 import { Push } from './lib/push.js';
 import { Alerter } from './lib/alerts.js';
@@ -72,6 +72,14 @@ export function createApp(config, poller, store, push) {
       const days = Number(new URL(req.url, 'http://localhost').searchParams.get('days'));
       if (!PERIODS.includes(days)) return send(400);
       return json(200, poller.report(days));
+    }
+    if (store && req.method === 'POST' && pathname === '/api/change') {
+      if (!auth.check(req)) return json(401, { error: 'login' });
+      if (!String(req.headers['content-type']).startsWith('application/json')) return send(415);
+      const { kind, t } = (await readJson(req)) ?? {};
+      const now = store.now();
+      if (!['pump', 'cgm'].includes(kind) || !(t === null || (Number.isInteger(t) && t <= now && t > now - CHANGE_AGE))) return send(400);
+      return send(store.setChange(kind, t) ? 204 : 409);
     }
     if (push && (pathname === '/api/push' || pathname.startsWith('/api/push/'))) {
       if (!auth.check(req)) return json(401, { error: 'login' });

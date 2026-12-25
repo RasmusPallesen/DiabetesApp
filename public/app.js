@@ -138,8 +138,8 @@ function render() {
 
   const insulin = loopFresh ? state.insulinLeft : null;
   renderWear([
-    { name: 'Pumpe', wear: pumpWear },
-    { name: 'CGM', wear: sensorWear },
+    { name: 'Pumpe', kind: 'pump', wear: pumpWear },
+    { name: 'CGM', kind: 'cgm', wear: sensorWear },
     { name: 'Insulin i pumpen', left: insulin && { value: `${format.number(insulin.units, insulin.units < 10 ? 1 : 0)}${insulin.over ? '+' : ''}`, unit: 'E', stage: reservoirStage(insulin.units) } },
   ]);
   renderBattery(loop.phoneBattery, loopFresh);
@@ -187,25 +187,67 @@ function setView(next) {
 
 // En smal linje: hvor gammel, og hvor meget af levetiden der er brugt.
 function renderWear(items) {
-  $('wear').replaceChildren(...items.map(({ name, wear: w, left }) => {
+  $('wear').replaceChildren(...items.map(({ name, kind, wear: w, left }) => {
     const div = document.createElement('div');
     const dt = Object.assign(document.createElement('dt'), { textContent: name });
     const dd = document.createElement('dd');
     div.dataset.stage = (w ?? left)?.stage ?? 'unknown';
     if (w) {
-      dd.textContent = w.short;
-      dd.setAttribute('aria-label', `${w.age}, ${w.due}`);
+      dd.append(changeButton(kind, w.short, `${name}: ${w.age}, ${w.due}. Ret tidspunkt`));
       div.title = `${w.age}, ${w.due}`;
       const bar = svg('svg', { viewBox: '0 0 100 4', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
       bar.append(svg('rect', { class: 'track', width: 100, height: 4 }), svg('rect', { class: 'used', width: w.used * 100, height: 4 }));
       div.append(dt, dd, bar);
       return div;
     }
-    dd.textContent = left ? `${left.value} ${left.unit}` : 'Ukendt';
+    if (kind) dd.append(changeButton(kind, 'Angiv', `${name}: angiv, hvornår den blev skiftet`));
+    else dd.textContent = left ? `${left.value} ${left.unit}` : 'Ukendt';
     div.append(dt, dd);
     return div;
   }));
 }
+
+function changeButton(kind, text, label) {
+  const button = Object.assign(document.createElement('button'), { type: 'button', textContent: text });
+  button.setAttribute('aria-label', label);
+  button.addEventListener('click', () => openChange(kind));
+  return button;
+}
+
+// Loop sender kun et skift én gang. Mangler det, kan tidspunktet angives her.
+let changing = null;
+const localInput = (t) => new Date(t - new Date(t).getTimezoneOffset() * MIN).toISOString().slice(0, 16);
+function openChange(kind) {
+  changing = kind;
+  const pump = kind === 'pump';
+  const t = pump ? state.siteChanged : state.sensorStarted;
+  const manual = state.manualChange[kind];
+  $('change-title').textContent = pump ? 'Hvornår blev pumpen skiftet?' : 'Hvornår blev CGM-sensoren sat på?';
+  $('change-why').textContent = manual ? 'Tidspunktet er angivet i appen. Næste skift fra Loop overtager selv.'
+    : t !== null ? 'Tidspunktet kommer fra Loop.'
+    : !pump && state.simulatedCgm ? 'Loop bruger en simuleret CGM, og den melder ikke, hvornår sensoren er startet.'
+    : 'Loop har ikke sendt tidspunktet. Loop sender det kun, når en ny pumpe eller sensor startes. Næste skift fra Loop overtager selv.';
+  $('change-time').min = localInput(now() - 30 * 24 * HOUR + HOUR);
+  $('change-time').max = localInput(now());
+  $('change-time').value = localInput(t ?? now());
+  $('change-remove').hidden = !manual;
+  $('change-error').textContent = '';
+  $('change-box').showModal();
+}
+async function saveChange(t) {
+  $('change-error').textContent = '';
+  try {
+    const res = await fetch('/api/change', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: changing, t }) });
+    if (res.ok) { $('change-box').close(); await refresh(); return; }
+    $('change-error').textContent = res.status === 409 ? 'Loop har allerede meldt dette skift eller et nyere.'
+      : res.status === 400 ? 'Tidspunktet skal være inden for de seneste 30 dage.' : 'Det kunne ikke gemmes.';
+  } catch {
+    $('change-error').textContent = 'Ingen forbindelse til serveren.';
+  }
+}
+$('change-form').addEventListener('submit', (event) => { event.preventDefault(); saveChange(Math.min(new Date($('change-time').value).getTime(), Math.floor(now()))); });
+$('change-cancel').addEventListener('click', () => $('change-box').close());
+$('change-remove').addEventListener('click', () => saveChange(null));
 
 function renderBattery(percent, fresh) {
   $('battery').hidden = percent === null;
