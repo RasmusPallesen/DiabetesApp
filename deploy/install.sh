@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Installerer eller opdaterer appen på serveren. Kør som root fra repoets mappe:
+#   bash deploy/install.sh
+#
+# - spørger efter adgangskoder første gang og gemmer dem kun i .env på serveren
+# - starter appen i Docker på 127.0.0.1:3070
+# - tilføjer /etc/caddy/conf.d/diabetes.caddy og genindlæser Caddy
+# Andre sites i Caddy ændres ikke. Afviser Caddy opsætningen, rulles den tilbage.
+set -euo pipefail
+
+DOMAIN="${DOMAIN:-diabetes.hookup.dk}"
+HOST_PORT="${HOST_PORT:-3070}"
+CADDY_DIR="${CADDY_DIR:-/etc/caddy}"
+CADDYFILE="$CADDY_DIR/Caddyfile"
+SITE="$CADDY_DIR/conf.d/diabetes.caddy"
+IMPORT="import $CADDY_DIR/conf.d/*.caddy"
+
+die() { echo "FEJL: $*" >&2; exit 1; }
+cd "$(dirname "$0")/.."
+[ "$(id -u)" -eq 0 ] || die "kør som root"
+docker compose version >/dev/null 2>&1 || die "docker compose mangler"
+command -v caddy >/dev/null || die "Caddy mangler"
+[ -f "$CADDYFILE" ] || die "$CADDYFILE findes ikke"
+
+ask() { # navn, tekst, standardværdi, skjult
+  local value
+  if [ "${4:-}" = hidden ]; then read -r -s -p "$2: " value; echo; else read -r -p "$2${3:+ [$3]}: " value; fi
+  value="${value:-${3:-}}"
+  case "$value" in *\'*) die "$1 må ikke indeholde tegnet '" ;; esac
+  printf -v "$1" '%s' "$value"
+}
+
+if [ ! -f .env ]; then
+  ask APP_PASSWORD "Vælg en adgangskode til appen (mindst 12 tegn)" "" hidden
+  [ "${#APP_PASSWORD}" -ge 12 ] || die "adgangskoden skal være på mindst 12 tegn"
+  ask APP_TITLE "Navn øverst i appen" "Glukose"
+  ask NIGHTSCOUT_URL "Nightscout-adresse (https://...)" ""
+  ask NIGHTSCOUT_TOKEN "Nightscout-token (tom, hvis siden kan læses uden)" "" hidden
+  ask DEXCOM_USERNAME "Dexcom-brugernavn (tom for kun at bruge Nightscout)" ""
+  DEXCOM_PASSWORD=""
+  [ -z "$DEXCOM_USERNAME" ] || ask DEXCOM_PASSWORD "Dexcom-adgangskode" "" hidden
+  (
+    umask 077
+    for name in APP_PASSWORD APP_TITLE NIGHTSCOUT_URL NIGHTSCOUT_TOKEN DEXCOM_USERNAME DEXCOM_PASSWORD; do
+      printf "%s='%s'\n" "$name" "${!name}"
+    done > .env
+  )
+  echo "Gemt i $(pwd)/.env"
+fi
+
+HOST_PORT="$HOST_PORT" docker compose up -d --build
+for _ in $(seq 20); do
+  curl -fsS "http://127.0.0.1:$HOST_PORT/healthz" >/dev/null 2>&1 && ready=1 && break
+  sleep 1
+done
+[ -n "${ready:-}" ] || { docker compose logs --tail 20; die "appen svarer ikke"; }
+
+mkdir -p "$CADDY_DIR/conf.d"
+backup="$(mktemp -d)"
+cp "$CADDYFILE" "$backup/Caddyfile"
+[ ! -f "$SITE" ] || cp "$SITE" "$backup/site"
+cat > "$SITE" <<EOF
+$DOMAIN {
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:$HOST_PORT
+}
+EOF
+grep -qF "$IMPORT" "$CADDYFILE" || printf '\n%s\n' "$IMPORT" >> "$CADDYFILE"
+if ! caddy validate --config "$CADDYFILE" >"$backup/log" 2>&1; then
+  cat "$backup/log" >&2
+  cp "$backup/Caddyfile" "$CADDYFILE"
+  if [ -f "$backup/site" ]; then cp "$backup/site" "$SITE"; else rm -f "$SITE"; fi
+  die "Caddy afviste opsætningen. De tidligere filer er lagt tilbage"
+fi
+systemctl reload caddy
+rm -rf "$backup"
+echo "Færdig: https://$DOMAIN"
+docker compose logs --tail 5

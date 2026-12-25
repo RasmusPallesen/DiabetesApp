@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#101817" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3f6f5" media="(prefers-color-scheme: light)">
+<title>Glukose</title>
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<form id="login" hidden>
+  <h1>Log ind</h1>
+  <input type="text" name="username" autocomplete="username" value="familie" hidden>
+  <label for="password">Adgangskode</label>
+  <input id="password" type="password" autocomplete="current-password" required>
+  <button>Log ind</button>
+  <p id="login-error" role="alert"></p>
+</form>
+
+<main id="app" hidden>
+  <header>
+    <h1 id="title"></h1>
+    <span id="demo" hidden>Demo: opdigtede data</span>
+    <button id="sound" type="button" aria-pressed="false">Alarmlyd fra</button>
+  </header>
+  <p id="problem" role="alert" hidden></p>
+
+  <section id="now" aria-label="Lige nu">
+    <div id="reading">
+      <span id="value"></span>
+      <svg id="arrow" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 24h30M26 11l13 13-13 13"/></svg>
+      <svg id="arrow2" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 24h30M26 11l13 13-13 13"/></svg>
+    </div>
+    <p id="verdict"><strong id="zone"></strong> <span id="change"></span></p>
+    <p id="age"></p>
+  </section>
+
+  <dl id="loop" aria-label="Loop"></dl>
+
+  <section id="history" aria-labelledby="history-title">
+    <div class="bar">
+      <h2 id="history-title">Forløb</h2>
+      <div id="ranges" role="group" aria-label="Tidsrum">
+        <button type="button" data-hours="3">3 t</button>
+        <button type="button" data-hours="6">6 t</button>
+        <button type="button" data-hours="12">12 t</button>
+        <button type="button" data-hours="24">24 t</button>
+      </div>
+    </div>
+    <div id="chart" tabindex="0" role="img"></div>
+    <p id="readout" aria-live="off"></p>
+  </section>
+
+  <section id="day" aria-labelledby="day-title">
+    <h2 id="day-title">Seneste 24 timer</h2>
+    <div id="tir"></div>
+  </section>
+
+  <section id="gear-box" aria-labelledby="gear-title">
+    <h2 id="gear-title">Udstyr</h2>
+    <dl id="gear"></dl>
+  </section>
+
+  <section id="log-box" aria-labelledby="log-title">
+    <h2 id="log-title">Mad og bolus</h2>
+    <table id="log"><thead><tr><th scope="col">Tid</th><th scope="col">Kulhydrat</th><th scope="col">Bolus</th></tr></thead><tbody></tbody></table>
+  </section>
+</main>
+</body>
+</html>

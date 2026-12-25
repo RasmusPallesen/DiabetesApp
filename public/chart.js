@@ -1,0 +1,141 @@
+const NS = 'http://www.w3.org/2000/svg';
+const HOUR = 3_600_000;
+
+export function svg(name, attributes = {}, text) {
+  const node = document.createElementNS(NS, name);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+const near = (rows, t, within) => {
+  let best = null;
+  for (const row of rows) if (Math.abs(row.t - t) <= within && (!best || Math.abs(row.t - t) < Math.abs(best.t - t))) best = row;
+  return best;
+};
+
+export function drawChart(host, readout, state, { hours, now, showForecast, format }) {
+  const width = host.clientWidth;
+  const right = 34;
+  const plot = { top: 10, bottom: 258 };
+  const lanes = { carbs: 286, bolus: 316, basalTop: 334, basalBottom: 366 };
+  const height = 392;
+  const ahead = showForecast ? { 3: 1, 6: 1.5, 12: 2, 24: 3 }[hours] : hours * 0.03;
+  const from = now - hours * HOUR;
+  const to = now + ahead * HOUR;
+  const x = (t) => ((t - from) / (to - from)) * (width - right);
+  const readings = state.readings.filter((r) => r.t >= from);
+  const forecast = showForecast ? state.loop.prediction.filter((p) => p.t >= now - 5 * 60_000 && p.t <= to) : [];
+  const max = Math.max(16, ...[...readings, ...forecast].map((r) => r.v + 1));
+  const min = 2;
+  const y = (v) => plot.bottom - ((Math.max(min, v) - min) / (max - min)) * (plot.bottom - plot.top);
+  const { low, high } = state.limits;
+
+  const root = svg('svg', { viewBox: `0 0 ${width} ${height}`, height, 'aria-hidden': 'true' });
+  const add = (name, attributes, text) => root.appendChild(svg(name, attributes, text));
+
+  // Tidsakse
+  const step = { 3: 0.5, 6: 1, 12: 2, 24: 4 }[hours] * (width < 480 ? (hours === 3 ? 2 : 1.5) : 1);
+  const stepMs = Math.round(step) === step ? step * HOUR : Math.ceil(step * 2) / 2 * HOUR;
+  const offset = format.offset(now);
+  for (let t = Math.ceil((from + offset) / stepMs) * stepMs - offset; t < to; t += stepMs) {
+    const px = x(t);
+    add('line', { x1: px, x2: px, y1: plot.top, y2: lanes.basalBottom, class: 'grid' });
+    if (px > 16 && px < width - right - 14) add('text', { x: px, y: height - 6, 'text-anchor': 'middle', class: 'tick' }, format.clock(t));
+  }
+
+  // Målområde
+  add('rect', { x: 0, width: width - right, y: y(high), height: y(low) - y(high), class: 'band' });
+  for (const v of [low, high]) add('line', { x1: 0, x2: width - right, y1: y(v), y2: y(v), class: 'limit' });
+  for (const v of [low, high, 14, 18, 22].filter((v) => v <= max - 0.5)) {
+    add('text', { x: width - right + 7, y: y(v) + 4, class: 'tick' }, format.number(v, v % 1 ? 1 : 0));
+  }
+  add('line', { x1: x(now), x2: x(now), y1: plot.top, y2: lanes.basalBottom, class: 'now-line' });
+
+  if (forecast.length > 1) add('path', { class: 'forecast', d: 'M' + forecast.map((p) => `${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join('L') });
+  const radius = hours <= 6 ? 4 : hours === 12 ? 3 : 2.2;
+  for (const r of readings) {
+    add('circle', { cx: x(r.t).toFixed(1), cy: y(r.v).toFixed(1), r: radius, class: r.v < low ? 'dot-low' : r.v > high ? 'dot-high' : 'dot-in' });
+  }
+
+  // Kulhydrat og bolus: tekst kun hvor der er plads
+  const label = (rows, laneY, text) => {
+    let free = -Infinity;
+    for (const row of rows) {
+      const value = text(row);
+      const half = value.length * 3.6 + 4;
+      const px = Math.min(Math.max(x(row.t), half), width - right - half);
+      if (px - half < free) continue;
+      add('text', { x: px, y: laneY - 9, 'text-anchor': 'middle', class: 'mark' }, value);
+      free = px + half;
+    }
+  };
+  const carbs = state.carbs.filter((c) => c.t >= from && c.t <= to);
+  const boluses = state.boluses.filter((b) => b.t >= from);
+  for (const c of carbs) add('circle', { cx: x(c.t), cy: lanes.carbs, r: 4, class: 'carb' });
+  label(carbs, lanes.carbs, (c) => `${format.number(c.grams, 0)} g`);
+  for (const b of boluses) {
+    const h = b.auto ? 5 : 9;
+    add('rect', { x: x(b.t) - (b.auto ? 1 : 2.5), width: b.auto ? 2 : 5, y: lanes.bolus + 4 - h, height: h, rx: 1, class: 'bolus' });
+  }
+  label(boluses.filter((b) => !b.auto), lanes.bolus, (b) => `${format.number(b.units, 1)} E`);
+
+  // Basal
+  const basal = state.basal.filter((b) => b.end > from);
+  if (basal.length) {
+    const top = Math.max(0.5, ...basal.map((b) => b.rate));
+    const by = (rate) => lanes.basalBottom - (rate / top) * (lanes.basalBottom - lanes.basalTop);
+    let line = '';
+    for (const b of basal) {
+      const x1 = x(Math.max(b.t, from));
+      const x2 = x(b.end);
+      add('rect', { x: x1, width: Math.max(0, x2 - x1), y: by(b.rate), height: lanes.basalBottom - by(b.rate), class: 'basal' });
+      line += `${line ? 'L' : 'M'}${x1} ${by(b.rate)}L${x2} ${by(b.rate)}`;
+    }
+    add('path', { d: line, class: 'basal-line' });
+  }
+  const laneName = (text, ly) => add('text', { x: width, y: ly, 'text-anchor': 'end', class: 'lane' }, text);
+  laneName('Mad', lanes.carbs + 4);
+  laneName('Bolus', lanes.bolus + 4);
+  laneName('Basal', lanes.basalBottom - 4);
+
+  const cursor = add('line', { y1: plot.top, y2: lanes.basalBottom, class: 'cursor', visibility: 'hidden' });
+  const legend = showForecast ? 'Prikket linje: Loops prognose' : '';
+  readout.textContent = legend;
+
+  const show = (t) => {
+    const reading = near(readings, t, 6 * 60_000) || (t > now && near(forecast, t, 6 * 60_000));
+    const at = reading ? reading.t : t;
+    cursor.setAttribute('x1', x(at));
+    cursor.setAttribute('x2', x(at));
+    cursor.setAttribute('visibility', 'visible');
+    const close = Math.max(4 * 60_000, (hours * HOUR) / 90);
+    const parts = [format.clock(at)];
+    if (reading) parts.push(`${format.number(reading.v, 1)} mmol/L${at > now ? ' (prognose)' : ''}`);
+    const carb = near(carbs, at, close);
+    if (carb) parts.push(`${format.number(carb.grams, 0)} g kulhydrat ${carb.food}`.trim());
+    const bolus = near(boluses, at, close);
+    if (bolus) parts.push(`bolus ${format.number(bolus.units, 2)} E${bolus.auto ? ' (automatisk)' : ''}`);
+    const rate = basal.find((b) => b.t <= at && at < b.end);
+    if (rate) parts.push(`basal ${format.number(rate.rate, 2)} E/t`);
+    readout.textContent = parts.join(', ');
+    host.dataset.at = at;
+  };
+  const hide = () => { cursor.setAttribute('visibility', 'hidden'); readout.textContent = legend; };
+  const point = (event) => {
+    const px = event.clientX - host.getBoundingClientRect().left;
+    show(from + (Math.min(px, width - right) / (width - right)) * (to - from));
+  };
+  host.onpointermove = host.onpointerdown = point;
+  host.onpointerleave = (event) => { if (event.pointerType === 'mouse') hide(); };
+  host.onblur = hide;
+  host.onkeydown = (event) => {
+    const move = { ArrowLeft: -5, ArrowRight: 5 }[event.key];
+    if (!move) return;
+    event.preventDefault();
+    const start = Number(host.dataset.at) || now;
+    show(Math.min(to, Math.max(from, start + move * 60_000)));
+  };
+  host.setAttribute('aria-label', `Glukose de seneste ${hours} timer. Brug venstre og højre pil for at aflæse værdier.`);
+  host.replaceChildren(root);
+}

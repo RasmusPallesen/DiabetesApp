@@ -1,0 +1,21 @@
+# Appen lytter kun lokalt på serveren. Værtens Caddy står for https udadtil.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 3000
+      TRUST_PROXY: 1
+      COOKIE_SECURE: 1
+    ports:
+      - "127.0.0.1:${HOST_PORT:-3070}:3000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
