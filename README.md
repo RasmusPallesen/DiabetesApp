@@ -33,6 +33,10 @@ Dexcom Share er uofficiel og kan ændre sig uden varsel. Dexcoms officielle API 
 
 Slet og tilføj, i stedet for kun at rette adressen. Så sender Loop også de data og den basalprofil, der allerede ligger på telefonen. Loop kan kun sende til én Nightscout-adresse ad gangen.
 
+## Automatisk eller manuel
+
+Under tallet står, om Loop kører automatisk eller manuelt (Closed Loop er slået fra). Loop sender indstillingen, når den ændres, og når tjenesten tilføjes. Loops egne doser viser også, at den er automatisk. Har Loop ikke meldt sig i 15 minutter, vises tilstanden som ukendt.
+
 ## Udskiftning og natbord
 
 Pumpen skiftes efter 72 timer og CGM-sensoren efter 10 dage. Appen varsler 8 og 24 timer før og igen 1 time før. Tiderne ændres i `.env` (se `.env.example`). Skiftene kommer fra Loop, som kun sender dem, når en ny pumpe eller sensor startes. Mangler et skift, så tryk på alderen i appen, og angiv det selv. Slettes tjenesten i Loop og tilføjes igen, sender Loop de seneste 90 dages skift. Loops simulatorer melder ikke skift.

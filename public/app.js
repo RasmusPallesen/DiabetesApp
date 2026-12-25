@@ -107,6 +107,12 @@ function render() {
     $('eventual').dataset.zone = zoneOf(eventual.v)[0].replace('urgent-', '');
   }
 
+  const mode = loopFresh ? state.loopMode : null;
+  $('mode').hidden = loop.t === null;
+  $('mode').dataset.mode = mode ?? 'unknown';
+  $('mode-text').textContent = { auto: 'Loop kører automatisk', manual: 'Loop kører manuelt (Closed Loop er slået fra)', 'manual-basal': 'Loop venter, mens en manuel basal kører' }[mode]
+    ?? (loopFresh ? 'Loop: automatisk eller manuel er ukendt' : 'Loop: tilstanden er ukendt lige nu');
+
   const problems = [];
   const soon = !stale && !offline ? state.lowSoon : null;
   if (soon) problems.push(`${soon.urgent ? 'Meget lavt' : 'Lavt'} blodsukker på vej: ${soon.by === 'loop' ? 'Loop forventer' : 'med samme fald'} ${format.number(soon.v, 1)} kl. ${format.clock(soon.at)}.`);
@@ -114,7 +120,7 @@ function render() {
   else if (stale) problems.push(last ? `Ingen nye glukosemålinger i ${minutes(t - last.t)}. Tjek telefon og sensor.` : 'Der er ingen glukosemålinger at vise.');
   if (loop.pump?.suspended && loopFresh) problems.push('Pumpen er sat på pause.');
   if (loop.t !== null && !loopFresh) problems.push(`Loop har ikke kørt i ${minutes(loopAge)}.`);
-  else if (loop.failed) problems.push('Loops seneste kørsel fejlede.');
+  else if (loop.failed && mode !== 'manual-basal') problems.push('Loops seneste kørsel fejlede.');
   if (state.sources.dexcom?.error) problems.push(`Dexcom: ${state.sources.dexcom.error}.`);
   if (state.sources.loop && state.sources.loop.okAt === null) problems.push('Loop er ikke forbundet endnu.');
   $('problem').hidden = !problems.length;

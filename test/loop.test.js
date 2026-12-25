@@ -196,3 +196,34 @@ test('nyt skift fra Loop overtager alderen selv, også efter et angivet tidspunk
   assert.deepEqual(ages(), [1, 2]);
   assert.deepEqual(poller.state().manualChange, { pump: false, cgm: false });
 });
+
+test('automatisk eller manuel følger Closed Loop i Loop', async (t) => {
+  const { send, poller } = await setup(t);
+  const status = (m, loop = {}) => send('POST', '/api/v1/devicestatus', [{ created_at: iso(m), loop: { timestamp: iso(m), ...loop } }]);
+  const profile = (m, dosingEnabled) => send('POST', '/api/v1/profile', [{ defaultProfile: 'D', startDate: iso(m), store: { D: { basal: [] } }, loopSettings: { dosingEnabled, deviceToken: 'fortroligt' } }]);
+  const mode = () => poller.state().loopMode;
+  const zeros = (m) => ({ enacted: { rate: 0, duration: 0, bolusVolume: 0, received: true, timestamp: iso(m) } });
+
+  await status(-14, zeros(-14));
+  assert.equal(mode(), null, 'nuller siger intet om tilstanden');
+  await status(-12, { enacted: { rate: 0, bolusVolume: 0.1, timestamp: iso(-12) } });
+  assert.equal(mode(), 'auto', 'Loop har selv doseret');
+  await profile(-10, false);
+  assert.equal(mode(), 'manual');
+  await status(-8, zeros(-8));
+  assert.equal(mode(), 'manual');
+  await profile(-6, true);
+  assert.equal(mode(), 'auto');
+  await status(-4, { failureReason: 'manualTempBasalRunning' });
+  assert.equal(mode(), 'manual-basal');
+  await status(-2, { failureReason: 'glucoseTooOld["date": "x"]', failureCode: 'glucoseTooOld' });
+  assert.equal(mode(), 'auto');
+});
+
+test('tilstanden er ukendt, når Loop ikke har meldt sig', async (t) => {
+  const { send, poller } = await setup(t);
+  await send('POST', '/api/v1/profile', [{ defaultProfile: 'D', startDate: iso(-90), store: {}, loopSettings: { dosingEnabled: true } }]);
+  assert.equal(poller.state().loopMode, null);
+  await send('POST', '/api/v1/devicestatus', [{ created_at: iso(-20), loop: { timestamp: iso(-20) } }]);
+  assert.equal(poller.state().loopMode, null);
+});
