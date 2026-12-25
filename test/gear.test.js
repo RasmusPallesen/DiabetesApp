@@ -14,7 +14,7 @@ test('alder skrives i dage og timer', () => {
 test('pumpen varsles 8 timer før 72 timer', () => {
   assert.deepEqual([63.9, 64, 71.5, 72, 75].map((h) => at(h, config.pumpWear).stage), ['ok', 'soon', 'soon', 'overdue', 'overdue']);
   assert.equal(at(66, config.pumpWear).notice, 'skal skiftes om 6 timer');
-  assert.equal(at(71.5, config.pumpWear).notice, 'skal skiftes om under 1 time');
+  assert.equal(at(71.5, config.pumpWear).notice, 'skal skiftes om 30 min');
   assert.equal(at(75, config.pumpWear).notice, 'skal skiftes nu. Tiden gik for 3 timer siden');
 });
 

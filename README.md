@@ -35,7 +35,7 @@ Slet og tilføj, i stedet for kun at rette adressen. Så sender Loop også de da
 
 ## Udskiftning og natbord
 
-Pumpen skiftes efter 72 timer og CGM-sensoren efter 10 dage. Appen varsler 8 og 24 timer før. Tiderne ændres i `.env` (se `.env.example`). Skiftene kommer fra Loop, som kun sender dem, når en ny pumpe eller sensor startes. Mangler et skift, så tryk på alderen i appen, og angiv det selv. Slettes tjenesten i Loop og tilføjes igen, sender Loop de seneste 90 dages skift. Loops simulatorer melder ikke skift.
+Pumpen skiftes efter 72 timer og CGM-sensoren efter 10 dage. Appen varsler 8 og 24 timer før og igen 1 time før. Tiderne ændres i `.env` (se `.env.example`). Skiftene kommer fra Loop, som kun sender dem, når en ny pumpe eller sensor startes. Mangler et skift, så tryk på alderen i appen, og angiv det selv. Slettes tjenesten i Loop og tilføjes igen, sender Loop de seneste 90 dages skift. Loops simulatorer melder ikke skift.
 
 Knappen Natbord viser kun tal og pil på sort. Adressen `/#natbord` åbner visningen direkte.
 
@@ -55,6 +55,7 @@ Serveren tjekker hvert minut og sender krypterede varsler (Web Push) til de enhe
 | Pumpen har været på pause i mindst 10 minutter | hver halve time |
 | Under 20 enheder i pumpen | én gang, kun kl. 7 til 22 |
 | Under 10 enheder i pumpen | én gang, også om natten |
+| Pumpe eller CGM udløber om 1 time | én gang hver, også om natten |
 | Pumpe eller CGM skal snart skiftes, og når tiden er gået | én gang hver, kun kl. 7 til 22 |
 
 Lydløs og fokus kan holde varslerne tilbage, og de kommer ikke, hvis serveren eller internettet er nede. De erstatter ikke alarmerne i Dexcom og Loop.

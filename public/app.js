@@ -147,12 +147,12 @@ function render() {
   renderBattery(loop.phoneBattery, loopFresh);
 
   const notices = [
-    pumpWear?.notice && { key: `pump-${state.siteChanged}-${pumpWear.stage}`, text: `Pumpen ${pumpWear.notice}.` },
-    sensorWear?.notice && { key: `cgm-${state.sensorStarted}-${sensorWear.stage}`, text: `CGM-sensoren ${sensorWear.notice}.` },
+    pumpWear?.notice && { final: pumpWear.final, key: `pump-${state.siteChanged}-${pumpWear.final ? 'final' : pumpWear.stage}`, text: `Pumpen ${pumpWear.notice}.` },
+    sensorWear?.notice && { final: sensorWear.final, key: `cgm-${state.sensorStarted}-${sensorWear.final ? 'final' : sensorWear.stage}`, text: `CGM-sensoren ${sensorWear.notice}.` },
   ].filter(Boolean);
   $('notice').hidden = !notices.length;
   $('notice').replaceChildren(...notices.map(({ text }) => Object.assign(document.createElement('p'), { textContent: text })));
-  chime(notices.map((n) => n.key));
+  chime(notices);
 
   renderRange();
   renderLog();
@@ -345,12 +345,14 @@ function alarm(zone) {
   lastBeep = Date.now();
   beep(zone === 'urgent-low' ? 6 : 3);
 }
-// Udskiftning: ét kort bip, når varslet kommer, og ét, når tiden er gået. Aldrig i natbordsvisning.
-function chime(keys) {
-  if (!audio || isBedside()) return;
-  const heard = JSON.parse(localStorage.getItem('chimed') || '[]');
-  if (keys.some((key) => !heard.includes(key))) beep(2);
-  localStorage.setItem('chimed', JSON.stringify(keys));
+// Udskiftning: ét kort bip, når varslet kommer, og når tiden er gået. Alarmen en time før er længere
+// og høres også i natbordsvisning.
+function chime(notices) {
+  if (!audio) return;
+  const heard = JSON.parse(localStorage.getItem('chimed') || '[]').filter((key) => notices.some((n) => n.key === key));
+  const fresh = notices.filter((n) => !heard.includes(n.key) && (n.final || !isBedside()));
+  if (fresh.length) beep(fresh.some((n) => n.final) ? 5 : 2);
+  localStorage.setItem('chimed', JSON.stringify([...heard, ...fresh.map((n) => n.key)]));
 }
 
 // Natbord ligger i adressen, så visningen overlever en genindlæsning og kan gemmes på hjemmeskærmen.

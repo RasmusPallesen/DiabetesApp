@@ -65,6 +65,11 @@ test('udskiftning varsles om dagen og venter om natten', () => {
   assert.deepEqual(keys(at(NOON, { site: NOON - 65 * HOUR })), [`pump-${NOON - 65 * HOUR}-soon`]);
   assert.deepEqual(keys(at(NOON, { sensor: NOON - 241 * HOUR })), [`cgm-${NOON - 241 * HOUR}-overdue`]);
   assert.deepEqual(keys(at(night, { site: night - 65 * HOUR })), []);
+  // En time før kommer hele døgnet og i stedet for det almindelige varsel.
+  assert.deepEqual(keys(at(night, { site: night - 71 * HOUR, sensor: night - 239.5 * HOUR })), [`pump-${night - 71 * HOUR}-final`, `cgm-${night - 239.5 * HOUR}-final`]);
+  assert.deepEqual(keys(at(night, { site: night - 70.9 * HOUR })), []);
+  assert.deepEqual(keys(at(night, { site: night - 72 * HOUR })), []);
+  assert.equal(currentAlerts(at(NOON, { site: NOON - 71.25 * HOUR }))[0].body, 'Pumpen skal skiftes om 45 min.');
 });
 
 function alerter(respond = () => 201) {

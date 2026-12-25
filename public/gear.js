@@ -23,9 +23,10 @@ export function wear(changedAt, { max, warn }, now) {
   if (changedAt === null) return null;
   const left = changedAt + max * HOUR - now;
   const stage = left <= 0 ? 'overdue' : left <= warn * HOUR ? 'soon' : 'ok';
-  const near = left < HOUR ? 'under 1 time' : duration(left);
+  const near = left <= HOUR ? `${Math.max(1, Math.ceil(left / 60_000))} min` : duration(left);
   return {
     stage,
+    final: left > 0 && left <= HOUR, // den sidste time har sin egen alarm
     age: duration(now - changedAt),
     short: shortDuration(now - changedAt),
     used: Math.min(1, Math.max(0, (now - changedAt) / (max * HOUR))),
