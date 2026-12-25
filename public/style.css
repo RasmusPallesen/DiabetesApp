@@ -1,12 +1,13 @@
 :root {
-  color-scheme: dark light;
+  color-scheme: dark;
   --ground: #101817; --panel: #182221; --line: #2b3937; --ink: #eef4f2; --muted: #9db0ac;
   --in: #5fd0a5; --high: #fbb315; --low: #ff6b6b; --insulin: #6aa9f5; --band: #5fd0a51c; --on-alert: #1b0d0d;
   font: 16px/1.45 ui-rounded, "SF Pro Rounded", "Segoe UI Variable Text", "Segoe UI", Roboto, sans-serif;
 }
-@media (prefers-color-scheme: light) {
-  :root { --ground: #f3f6f5; --panel: #fff; --line: #d6dfdd; --ink: #14201f; --muted: #556864;
-    --in: #0b7d58; --high: #a86500; --low: #c92f35; --insulin: #2468b8; --band: #0b7d5814; --on-alert: #fff; }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ground: #f3f6f5; --panel: #fff; --line: #d6dfdd; --ink: #14201f; --muted: #556864;
+  --in: #0b7d58; --high: #a86500; --low: #c92f35; --insulin: #2468b8; --band: #0b7d5814; --on-alert: #fff;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -15,12 +16,13 @@ h1, h2, p, dl, dd { margin: 0; }
 h1 { font-size: 1.05rem; font-weight: 600; }
 h2 { font-size: 1rem; font-weight: 600; }
 button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 10px; min-height: 40px; padding: 0 .8rem; cursor: pointer; }
+select { font: inherit; color: inherit; background: var(--ground); border: 1px solid var(--line); border-radius: 10px; min-height: 40px; padding: 0 .5rem; }
 button[aria-pressed="true"] { background: var(--ink); color: var(--ground); border-color: var(--ink); }
 :focus-visible { outline: 2px solid var(--insulin); outline-offset: 2px; }
 
 #app { max-width: 1080px; margin: 0 auto; padding: max(.75rem, env(safe-area-inset-top)) 1rem 2.5rem; display: grid; gap: 1.5rem; }
 #app > * { min-width: 0; }
-header { display: flex; align-items: center; gap: .75rem; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 header h1 { margin-right: auto; }
 #demo { font-size: .85rem; color: var(--high); }
 #problem { background: var(--low); color: var(--on-alert); border-radius: 12px; padding: .7rem 1rem; font-weight: 600; }

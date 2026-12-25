@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#101817" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f3f6f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101817">
+<script src="/theme.js"></script>
 <title>Glukose</title>
 <link rel="icon" href="/icon.svg">
 <link rel="apple-touch-icon" href="/icon.png">
@@ -27,6 +27,11 @@
   <header>
     <h1 id="title"></h1>
     <span id="demo" hidden></span>
+    <select id="theme" aria-label="Udseende">
+      <option value="system">Som system</option>
+      <option value="light">Lys</option>
+      <option value="dark">Nat</option>
+    </select>
     <button id="sound" type="button" aria-pressed="false">Alarmlyd fra</button>
   </header>
   <p id="testing" hidden>Testtilstand: tallene kommer fra en test-Loop og ikke fra den rigtige.</p>
