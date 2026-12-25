@@ -26,16 +26,18 @@
 <main id="app" hidden>
   <header>
     <h1 id="title"></h1>
-    <span id="demo" hidden></span>
     <select id="theme" aria-label="Udseende">
-      <option value="system">Som system</option>
+      <option value="system">System</option>
       <option value="light">Lys</option>
       <option value="dark">Nat</option>
     </select>
-    <button id="sound" type="button" aria-pressed="false">Alarmlyd fra</button>
+    <button id="bedside" type="button">Natbord</button>
+    <button id="sound" type="button" aria-pressed="false" title="Alarmlyd">Lyd fra</button>
   </header>
-  <p id="testing" hidden>Testtilstand: tallene kommer fra en test-Loop og ikke fra den rigtige.</p>
+  <p id="testing" hidden></p>
   <p id="problem" role="alert" hidden></p>
+
+  <div id="notice" role="status" hidden></div>
 
   <section id="now" aria-label="Lige nu">
     <div id="reading">
@@ -45,6 +47,7 @@
     </div>
     <p id="verdict"><strong id="zone"></strong> <span id="change"></span></p>
     <p id="age"></p>
+    <p id="hint"></p>
   </section>
 
   <dl id="loop" aria-label="Loop"></dl>

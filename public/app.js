@@ -1,4 +1,5 @@
 import { drawChart, svg } from './chart.js';
+import { wear } from './gear.js';
 
 const $ = (id) => document.getElementById(id);
 const MIN = 60_000;
@@ -32,12 +33,6 @@ const minutes = (ms) => {
   const m = Math.max(0, Math.round(ms / MIN));
   return m < 1 ? 'under 1 min' : m < 90 ? `${m} min` : `${Math.round(m / 60)} timer`;
 };
-const age = (ms) => {
-  const h = Math.floor(ms / HOUR);
-  const d = Math.floor(h / 24);
-  return h < 48 ? `${h} timer` : `${d} døgn${h % 24 ? ` ${h % 24} t` : ''}`;
-};
-
 function zoneOf(v) {
   const { urgentLow, low, high, urgentHigh } = state.limits;
   if (v < urgentLow) return ['urgent-low', 'Meget lavt'];
@@ -71,7 +66,8 @@ function pairs(host, rows) {
 }
 
 function render() {
-  if (!state) return;
+  bedside();
+  if (!state) { document.body.classList.remove('bedside'); return; }
   const t = now();
   const last = state.readings.at(-1);
   const stale = !last || t - last.t > STALE;
@@ -80,9 +76,8 @@ function render() {
   const loopFresh = loopAge <= STALE;
 
   $('title').textContent = state.title;
-  $('demo').hidden = !state.demo;
-  $('demo').textContent = 'Demo: opdigtede data';
-  $('testing').hidden = !state.test;
+  $('testing').hidden = !state.test && !state.demo;
+  $('testing').textContent = state.demo ? 'Demo: tallene er opdigtede.' : 'Testtilstand: tallene kommer fra en test-Loop og ikke fra den rigtige.';
 
   const [zone, zoneText] = last ? zoneOf(last.v) : ['stale', 'Ingen målinger'];
   const value = last ? format.number(last.v, 1) : '–';
@@ -119,22 +114,31 @@ function render() {
     { name: 'Loops prognose om 1 time', value: show(horizon?.v, 1), unit: 'mmol/L' },
   ]);
 
-  const site = state.siteChanged === null ? null : t - state.siteChanged;
-  const sensor = state.sensorStarted === null ? null : t - state.sensorStarted;
+  const pumpWear = wear(state.siteChanged, state.pumpWear, t);
+  const sensorWear = wear(state.sensorStarted, state.sensorWear, t);
+  const wearRow = (name, w) => ({ name, value: w ? w.age : 'Ukendt', unit: w ? w.due : 'Loop har ikke meldt et skift', attention: w !== null && w.stage !== 'ok' });
   const pump = loop.pump;
   pairs($('gear'), [
     { name: 'Loop kørte sidst', value: loop.t === null ? 'Ukendt' : `for ${minutes(loopAge)} siden`, attention: loop.t !== null && !loopFresh },
     loop.override && loopFresh && { name: 'Tilsidesættelse', value: loop.override },
     pump && { name: 'Insulin i pumpen', value: pump.reservoir !== null ? `${format.number(pump.reservoir, 1)} E` : pump.note || 'Ukendt', attention: pump.reservoir !== null && pump.reservoir < 20 },
-    site !== null && { name: 'Kanyle eller pod', value: `${age(site)}${site > state.siteMaxHours * HOUR ? ', skal skiftes' : ''}`, attention: site > (state.siteMaxHours - 6) * HOUR },
-    sensor !== null && { name: 'Sensor', value: `${age(sensor)}${sensor > state.sensorMaxHours * HOUR ? ', skal skiftes' : ''}`, attention: sensor > (state.sensorMaxHours - 24) * HOUR },
+    wearRow('Pumpens alder', pumpWear),
+    wearRow('CGM-sensorens alder', sensorWear),
     loop.phoneBattery !== null && { name: 'Telefonens batteri', value: `${format.number(loop.phoneBattery, 0)} %`, attention: loop.phoneBattery < 20 },
   ]);
+
+  const notices = [
+    pumpWear?.notice && { key: `pump-${state.siteChanged}-${pumpWear.stage}`, text: `Pumpen ${pumpWear.notice}.` },
+    sensorWear?.notice && { key: `cgm-${state.sensorStarted}-${sensorWear.stage}`, text: `CGM-sensoren ${sensorWear.notice}.` },
+  ].filter(Boolean);
+  $('notice').hidden = !notices.length;
+  $('notice').replaceChildren(...notices.map(({ text }) => Object.assign(document.createElement('p'), { textContent: text })));
+  chime(notices.map((n) => n.key));
 
   renderRange();
   renderLog();
   for (const button of $('ranges').children) button.setAttribute('aria-pressed', String(Number(button.dataset.hours) === hours));
-  if (!$('chart').matches(':hover, :focus')) {
+  if (!isBedside() && !$('chart').matches(':hover, :focus')) {
     drawChart($('chart'), $('readout'), state, { hours, now: t, format, showForecast: !stale && loopFresh && loop.prediction.length > 1 });
   }
   alarm(stale ? 'stale' : zone, stale ? 'Ingen nye målinger' : `${zoneText}: ${value} mmol/L`);
@@ -219,6 +223,38 @@ function alarm(zone) {
   lastBeep = Date.now();
   beep(zone === 'urgent-low' ? 6 : 3);
 }
+// Udskiftning: ét kort bip, når varslet kommer, og ét, når tiden er gået. Aldrig i natbordsvisning.
+function chime(keys) {
+  if (!audio || isBedside()) return;
+  const heard = JSON.parse(localStorage.getItem('chimed') || '[]');
+  if (keys.some((key) => !heard.includes(key))) beep(2);
+  localStorage.setItem('chimed', JSON.stringify(keys));
+}
+
+// Natbord ligger i adressen, så visningen overlever en genindlæsning og kan gemmes på hjemmeskærmen.
+let wakeLock = null;
+let wakeFailed = false;
+const isBedside = () => location.hash === '#natbord';
+async function keepAwake() {
+  if (!isBedside()) { await wakeLock?.release(); wakeLock = null; return; }
+  if (document.hidden || (wakeLock && !wakeLock.released)) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); wakeFailed = false; } catch { wakeFailed = true; }
+  bedside();
+}
+function bedside() {
+  const on = isBedside();
+  document.body.classList.toggle('bedside', on);
+  const m = Math.floor(Date.now() / MIN);
+  // Flyt tallet lidt hvert minut, så det ikke brænder fast i skærmen.
+  $('now').style.setProperty('transform', on ? `translate(${(m % 5) * 6 - 12}px, ${(Math.floor(m / 5) % 5) * 6 - 12}px)` : 'none');
+  $('hint').textContent = [audio ? 'Alarmlyd er slået til.' : 'Alarmlyd er slået fra.', wakeFailed && 'Skærmen kan slukke af sig selv.', 'Tryk for at gå tilbage.'].filter(Boolean).join(' ');
+}
+$('bedside').addEventListener('click', (event) => { event.stopPropagation(); location.hash = 'natbord'; });
+const leave = () => { if (isBedside()) location.hash = ''; };
+document.body.addEventListener('click', leave);
+addEventListener('keydown', (event) => { if (event.key === 'Escape') leave(); });
+addEventListener('hashchange', () => { keepAwake(); render(); });
+
 $('sound').addEventListener('click', async () => {
   if (audio) { await audio.close(); audio = null; } else {
     audio = new AudioContext();
@@ -227,7 +263,7 @@ $('sound').addEventListener('click', async () => {
     lastAlarm = 'in';
   }
   $('sound').setAttribute('aria-pressed', String(Boolean(audio)));
-  $('sound').textContent = audio ? 'Alarmlyd til' : 'Alarmlyd fra';
+  $('sound').textContent = audio ? 'Lyd til' : 'Lyd fra';
 });
 
 $('ranges').addEventListener('click', (event) => {
@@ -245,6 +281,7 @@ async function refresh() {
       state = null;
       $('app').hidden = true;
       $('login').hidden = false;
+      document.body.classList.remove('bedside');
       return;
     }
     if (!res.ok) throw new Error(res.status);
@@ -274,7 +311,8 @@ $('login').addEventListener('submit', async (event) => {
 });
 
 refresh();
+keepAwake();
 setInterval(refresh, POLL);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); keepAwake(); } });
 let resizing;
 addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(render, 100); });

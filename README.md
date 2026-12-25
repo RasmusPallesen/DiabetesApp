@@ -25,6 +25,12 @@ Dexcom Share er uofficiel og kan ændre sig uden varsel. Dexcoms officielle API 
 
 Slet og tilføj, i stedet for kun at rette adressen. Så sender Loop også de data og den basalprofil, der allerede ligger på telefonen. Loop kan kun sende til én Nightscout-adresse ad gangen.
 
+## Udskiftning og natbord
+
+Pumpen skiftes efter 72 timer og CGM-sensoren efter 10 dage. Appen varsler 8 og 24 timer før. Tiderne ændres i `.env` (se `.env.example`). Skiftene kommer fra Loop.
+
+Knappen Natbord viser kun tal og pil på sort. Adressen `/#natbord` åbner visningen direkte.
+
 ## Test med en anden Loop
 
     bash deploy/install.sh test

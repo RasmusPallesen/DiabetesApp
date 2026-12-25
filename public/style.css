@@ -24,9 +24,11 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--ground); bord
 #app > * { min-width: 0; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 header h1 { margin-right: auto; }
-#demo { font-size: .85rem; color: var(--high); }
+header button { padding: 0 .6rem; }
 #problem { background: var(--low); color: var(--on-alert); border-radius: 12px; padding: .7rem 1rem; font-weight: 600; }
 
+#notice { border-left: 5px solid var(--high); background: var(--panel); border-radius: 8px; padding: .6rem 1rem; font-weight: 600; }
+#hint { display: none; }
 #testing { border: 2px dashed var(--high); border-radius: 12px; padding: .6rem 1rem; font-weight: 600; }
 
 #now { text-align: center; --zone: var(--in); }
@@ -37,7 +39,7 @@ header h1 { margin-right: auto; }
 #value { font-size: clamp(6rem, 30vw, 9.5rem); line-height: 1.12; font-weight: 650; letter-spacing: -.045em; }
 #now[data-zone="stale"] #value { text-decoration: line-through; text-decoration-thickness: 4px; opacity: .6; }
 #arrow, #arrow2 { width: clamp(3rem, 14vw, 4.2rem); fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
-#arrow2 { margin-left: -2.4rem; }
+#arrow2 { margin-left: -1.9rem; }
 #verdict { font-size: 1.15rem; margin-top: .4rem; }
 #verdict strong { color: var(--zone); }
 #age { color: var(--muted); }
@@ -80,6 +82,8 @@ dt { color: var(--muted); font-size: .9rem; }
 
 #gear div { display: flex; justify-content: space-between; gap: 1rem; padding: .55rem 0; border-bottom: 1px solid var(--line); }
 #gear dt { font-size: 1rem; color: var(--ink); }
+#gear dd { text-align: right; }
+#gear dd small { display: block; font-size: .85rem; font-weight: 400; color: var(--muted); }
 #gear .attention dd { color: var(--high); font-weight: 600; }
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-weight: 400; font-size: .9rem; color: var(--muted); }
@@ -93,11 +97,12 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
 #login-error { color: var(--low); min-height: 1.5em; }
 
 @media (min-width: 820px) {
-  #app { grid-template-columns: 310px 1fr; grid-template-rows: auto auto auto auto auto 1fr; column-gap: 2.5rem; align-items: start;
-    grid-template-areas: "head head" "testing testing" "alert alert" "now history" "loop history" "day history" "gear log"; }
+  #app { grid-template-columns: 310px 1fr; grid-template-rows: repeat(6, auto) 1fr; column-gap: 2.5rem; align-items: start;
+    grid-template-areas: "head head" "testing testing" "alert alert" "notice notice" "now history" "loop history" "day history" "gear log"; }
   header { grid-area: head; }
   #testing { grid-area: testing; }
   #problem { grid-area: alert; }
+  #notice { grid-area: notice; }
   #now { grid-area: now; text-align: left; }
   #loop { grid-area: loop; }
   #history { grid-area: history; }
@@ -108,3 +113,21 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
   #value { font-size: 7.5rem; }
   #arrow, #arrow2 { width: 3.4rem; }
 }
+
+/* Natbord: kun tal og pil på sort. Normale tal er dæmpede, lave tal og fejl lyser op. */
+.bedside { background: #000; cursor: pointer; }
+.bedside #app { max-width: none; min-height: 100dvh; padding: 1rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; }
+.bedside #app > :not(#now, #problem, #testing) { display: none; }
+.bedside #now { text-align: center; --zone: #3d7d65; }
+.bedside #now[data-zone="high"], .bedside #now[data-zone="urgent-high"] { --zone: #a5761a; }
+.bedside #now[data-zone="low"], .bedside #now[data-zone="urgent-low"] { --zone: #ff6b6b; }
+.bedside #now[data-zone="stale"] { --zone: #9db0ac; }
+.bedside #reading { justify-content: center; }
+.bedside #value { font-size: min(38vw, 62vh); }
+.bedside #arrow, .bedside #arrow2 { width: min(16vw, 26vh); }
+.bedside #arrow2 { margin-left: calc(min(16vw, 26vh) * -.5 - .6rem); }
+.bedside #verdict, .bedside #age { display: none; }
+.bedside #now[data-zone="stale"] #age { display: block; }
+.bedside #hint { display: block; color: #6f7f7b; font-size: .9rem; margin-top: 1.5rem; }
+.bedside #problem { order: 1; background: none; border: 1px solid #ff6b6b; color: #ff6b6b; }
+.bedside #testing { border: 0; padding: 0; color: #6f7f7b; font-size: .9rem; font-weight: 400; }
