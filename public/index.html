@@ -30,13 +30,14 @@
       <svg viewBox="0 0 28 14" aria-hidden="true"><rect class="shell" x="1" y="1" width="23" height="12" rx="3.5"/><path class="cap" d="M26 5v4"/><rect class="charge" x="3" y="3" width="19" height="8" rx="1.5"/></svg>
       <span id="battery-text"></span>
     </span>
-    <select id="theme" aria-label="Udseende">
+    <span id="theme-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path class="solid" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg><select id="theme" aria-label="Udseende">
       <option value="system">System</option>
       <option value="light">Lys</option>
       <option value="dark">Nat</option>
-    </select>
+    </select></span>
     <button id="bedside" type="button" aria-label="Natbord" title="Natbord"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><span class="label">Natbord</span></button>
     <button id="sound" type="button" aria-pressed="false" aria-label="Alarmlyd" title="Alarmlyd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/><path class="on" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg><span class="label" id="sound-label">Lyd fra</span></button>
+    <button id="reload" type="button" aria-label="Opdater" title="Opdater"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3.5V8h-4.5"/></svg><span class="label">Opdater</span></button>
   </header>
   <p id="testing" hidden></p>
   <p id="problem" role="alert" hidden></p>

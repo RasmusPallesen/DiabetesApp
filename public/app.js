@@ -15,6 +15,7 @@ let offline = false;
 let hours = Number(localStorage.getItem('hours')) || 3;
 let format = null;
 let pushReady = false;
+let loadedVersion = null;
 
 const now = () => Date.now() + clockOffset;
 
@@ -278,6 +279,19 @@ $('sound').addEventListener('click', async () => {
   $('sound-label').textContent = audio ? 'Lyd til' : 'Lyd fra';
 });
 
+// Henter nye tal uden at genindlæse, så alarmlyden bliver ved med at være slået til.
+// Er appen opdateret på serveren, genindlæses siden.
+$('reload').addEventListener('click', async () => {
+  const button = $('reload');
+  if (button.disabled) return;
+  button.disabled = true;
+  button.classList.add('busy');
+  await Promise.all([refresh(), new Promise((done) => setTimeout(done, 600))]);
+  if (!offline && state && state.version !== loadedVersion) { location.reload(); return; }
+  button.classList.remove('busy');
+  button.disabled = false;
+});
+
 $('ranges').addEventListener('click', (event) => {
   const value = Number(event.target.dataset.hours);
   if (!value) return;
@@ -299,6 +313,7 @@ async function refresh() {
     if (!res.ok) throw new Error(res.status);
     state = await res.json();
     clockOffset = state.now - Date.now();
+    loadedVersion ??= state.version;
     lastContact = Date.now();
     offline = false;
     format ??= makeFormat(state.timeZone);

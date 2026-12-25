@@ -1,5 +1,7 @@
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { loadConfig } from './lib/config.js';
 import { Auth } from './lib/auth.js';
@@ -22,6 +24,8 @@ const FILES = {
   '/icon.png': ['icon.png', 'image/png'],
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],
 };
+// Ændrer sig, når siden gør, så en åben app kan opdage en ny udgave.
+const VERSION = Object.values(FILES).reduce((hash, [file]) => hash.update(readFileSync(new URL(`./public/${file}`, import.meta.url))), createHash('sha256')).digest('hex').slice(0, 12);
 const HEADERS = {
   'content-security-policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'x-content-type-options': 'nosniff',
@@ -57,7 +61,7 @@ export function createApp(config, poller, store, push) {
     }
     if (req.method === 'GET' && pathname === '/api/state') {
       if (auth && !auth.check(req)) return json(401, { error: 'login' });
-      return json(200, poller.state());
+      return json(200, { ...poller.state(), version: VERSION });
     }
     if (push && (pathname === '/api/push' || pathname.startsWith('/api/push/'))) {
       if (!auth.check(req)) return json(401, { error: 'login' });
