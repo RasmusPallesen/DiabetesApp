@@ -7,6 +7,7 @@ import { loadConfig } from './lib/config.js';
 import { Auth } from './lib/auth.js';
 import { Poller } from './lib/poller.js';
 import { Store } from './lib/store.js';
+import { PERIODS } from './lib/report.js';
 import { Push } from './lib/push.js';
 import { Alerter } from './lib/alerts.js';
 import { LoopReceiver } from './lib/loop.js';
@@ -14,6 +15,8 @@ import { LoopReceiver } from './lib/loop.js';
 const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/rapport': ['report.html', 'text/html; charset=utf-8'],
+  '/report.js': ['report.js', 'text/javascript; charset=utf-8'],
   '/theme.js': ['theme.js', 'text/javascript; charset=utf-8'],
   '/push.js': ['push.js', 'text/javascript; charset=utf-8'],
   '/sw.js': ['sw.js', 'text/javascript; charset=utf-8'],
@@ -62,6 +65,12 @@ export function createApp(config, poller, store, push) {
     if (req.method === 'GET' && pathname === '/api/state') {
       if (auth && !auth.check(req)) return json(401, { error: 'login' });
       return json(200, { ...poller.state(), version: VERSION });
+    }
+    if (req.method === 'GET' && pathname === '/api/report') {
+      if (auth && !auth.check(req)) return json(401, { error: 'login' });
+      const days = Number(new URL(req.url, 'http://localhost').searchParams.get('days'));
+      if (!PERIODS.includes(days)) return send(400);
+      return json(200, poller.report(days));
     }
     if (push && (pathname === '/api/push' || pathname.startsWith('/api/push/'))) {
       if (!auth.check(req)) return json(401, { error: 'login' });

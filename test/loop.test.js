@@ -106,7 +106,7 @@ test('en portion på 1000 målinger kan modtages', async (t) => {
 
 test('oprydning fjerner gammelt, men beholder den gældende profil', async (t) => {
   const { store } = await setup(t);
-  const old = NOW - 200 * 24 * 60 * MIN;
+  const old = NOW - 800 * 24 * 60 * MIN;
   store.save('entry', [{ id: 'gammel', t: old, body: {} }, { id: 'ny', t: NOW, body: {} }]);
   store.save('profile', [{ id: 'p0', t: old - 1, body: { n: 0 } }, { id: 'p1', t: old, body: { n: 1 } }]);
   store.prune();

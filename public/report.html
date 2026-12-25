@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#101817">
+<script src="/theme.js"></script>
+<title>Blodsukkerrapport</title>
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/report.js"></script>
+</head>
+<body>
+<main id="report">
+  <nav>
+    <a class="button" href="/">Tilbage</a>
+    <div id="periods" role="group" aria-label="Periode">
+      <button type="button" data-days="7">7 dage</button>
+      <button type="button" data-days="14">14 dage</button>
+      <button type="button" data-days="30">30 dage</button>
+      <button type="button" data-days="90">90 dage</button>
+    </div>
+    <button id="print" type="button">Udskriv eller gem PDF</button>
+  </nav>
+  <p id="report-status" role="status">Henter rapporten</p>
+
+  <div id="content" hidden>
+    <div>
+      <h1 id="report-title"></h1>
+      <p id="period"></p>
+      <p id="coverage" class="note"></p>
+      <p id="testing" hidden></p>
+    </div>
+
+    <section aria-labelledby="tir-title">
+      <h2 id="tir-title">Tid i målområdet</h2>
+      <div id="tir-bar"></div>
+      <table id="tir-table"><thead><tr><th scope="col">mmol/L</th><th scope="col">Andel</th><th scope="col">Pr. døgn</th><th scope="col">Mål</th><th scope="col" class="before">Forrige periode</th></tr></thead><tbody></tbody></table>
+    </section>
+
+    <section aria-labelledby="key-title">
+      <h2 id="key-title">Nøgletal</h2>
+      <dl id="figures"></dl>
+    </section>
+
+    <section aria-labelledby="agp-title">
+      <h2 id="agp-title">Et typisk døgn</h2>
+      <p class="note">Alle døgn i perioden lagt oven i hinanden.</p>
+      <ul id="agp-key"><li class="k-median">Median</li><li class="k-half">Halvdelen af tiden</li><li class="k-most">90 % af tiden</li><li class="k-target">Målområde 3,9 til 10,0</li></ul>
+      <div id="agp" tabindex="0" role="img"></div>
+      <p id="agp-readout"></p>
+    </section>
+
+    <section aria-labelledby="block-title">
+      <h2 id="block-title">Fordelt over døgnet</h2>
+      <table id="blocks"><thead><tr><th scope="col">Tid</th><th scope="col">Gennemsnit</th><th scope="col">Under 3,9</th><th scope="col">I målområdet</th><th scope="col">Over 10,0</th></tr></thead><tbody></tbody></table>
+    </section>
+
+    <section id="insulin-box" aria-labelledby="insulin-title">
+      <h2 id="insulin-title">Insulin og kulhydrat pr. døgn</h2>
+      <dl id="insulin"></dl>
+      <p id="insulin-note" class="note"></p>
+    </section>
+
+    <section aria-labelledby="daily-title">
+      <h2 id="daily-title">Dag for dag</h2>
+      <table id="daily"><thead><tr><th scope="col">Dato</th><th scope="col" class="wide">Fordeling</th><th scope="col">I mål</th><th scope="col">Under 3,9</th><th scope="col">Snit</th><th scope="col">Insulin</th><th scope="col">Kulhydrat</th></tr></thead><tbody></tbody></table>
+    </section>
+
+    <p class="note" id="about">* Døgnet er ikke helt. Målene er de internationale anbefalinger for de fleste med type 1-diabetes. Tilsammen bør tiden under 3,9 være under 4 % og tiden over 10,0 under 25 %. Følg de mål, I har aftalt med diabetesteamet. GMI er et skøn over langtidsblodsukkeret (HbA1c) ud fra sensoren og kan afvige fra en blodprøve. En lav episode er mindst 15 minutter under 3,9.</p>
+  </div>
+</main>
+</body>
+</html>

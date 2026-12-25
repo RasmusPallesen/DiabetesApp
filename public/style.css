@@ -180,3 +180,77 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
 .bedside #hint { display: block; color: #6f7f7b; font-size: .9rem; margin-top: 1.5rem; }
 .bedside #problem { order: 1; background: none; border: 1px solid #ff6b6b; color: #ff6b6b; }
 .bedside #testing { border: 0; padding: 0; color: #6f7f7b; font-size: .9rem; font-weight: 400; }
+
+/* Rapport */
+:root { --very-low: #c9353c; --very-high: #dd6b20; }
+:root[data-theme="light"] { --very-low: #7d1519; --very-high: #c2410c; }
+a { color: inherit; }
+.button { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; min-height: 40px; padding: 0 .8rem; text-decoration: none; }
+#day .button { margin-top: .9rem; }
+#report { max-width: 860px; margin: 0 auto; padding: max(.75rem, env(safe-area-inset-top)) 1rem 3rem; }
+#report nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.5rem; }
+#periods { display: flex; gap: .25rem; margin: 0 auto; }
+#periods button { border-color: transparent; padding: 0 .65rem; }
+#content { display: grid; gap: 2.25rem; }
+#content > * { min-width: 0; }
+#content.waiting { opacity: .45; }
+#content #testing { margin-top: .75rem; }
+#report h1 { font-size: 1.6rem; line-height: 1.2; margin-bottom: .3rem; }
+#report h2 { font-size: 1.15rem; margin-bottom: .5rem; }
+#report button:disabled { opacity: .45; cursor: default; }
+.r-veryLow { fill: var(--very-low); --key: var(--very-low); } .r-low { fill: var(--low); --key: var(--low); }
+.r-inRange { fill: var(--in); --key: var(--in); }
+.r-high { fill: var(--high); --key: var(--high); } .r-veryHigh { fill: var(--very-high); --key: var(--very-high); }
+#tir-bar svg { display: block; width: 100%; height: 28px; border-radius: 6px; margin-bottom: .5rem; }
+.key::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: .5rem; background: var(--key); }
+#report tbody th { color: var(--ink); font-size: 1rem; }
+#report tbody small { color: var(--muted); }
+#tir-table .main > * { font-weight: 650; font-size: 1.15rem; }
+.no-before th:last-child, .no-before td:last-child { display: none; }
+#figures, #insulin { grid-template-columns: repeat(4, 1fr); gap: 1.25rem; }
+#figures dd:not(.detail), #insulin dd:not(.detail) { font-size: 1.6rem; font-weight: 600; line-height: 1.25; }
+#report dl small { display: inline-block; font-size: .85rem; font-weight: 400; color: var(--muted); }
+.detail { color: var(--muted); font-size: .85rem; }
+#insulin-note { margin-top: .6rem; }
+#agp { touch-action: pan-y; }
+#agp svg { display: block; width: 100%; }
+#agp-readout { min-height: 3em; font-size: .95rem; }
+#agp-key { list-style: none; margin: .5rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; font-size: .9rem; }
+#agp-key li::before { content: ""; display: inline-block; width: 16px; height: 10px; margin-right: .4rem; border-radius: 2px; background: var(--insulin); }
+#agp-key .k-median::before { height: 3px; vertical-align: 3px; }
+#agp-key .k-half::before { opacity: .45; } #agp-key .k-most::before { opacity: .2; }
+#agp-key .k-target::before { height: 0; background: none; border-top: 2px dashed var(--muted); border-radius: 0; vertical-align: 4px; }
+.most { fill: var(--insulin); fill-opacity: .2; }
+.half { fill: var(--insulin); fill-opacity: .3; }
+.median { fill: none; stroke: var(--insulin); stroke-width: 3; stroke-linejoin: round; }
+#daily svg { display: block; width: 100%; height: 14px; border-radius: 3px; }
+#daily .wide { width: 30%; padding-right: .5rem; padding-left: .75rem; text-align: left; }
+@media (max-width: 599px) {
+  #periods { order: 3; width: 100%; margin: 0; }
+  #periods button { flex: 1; padding: 0; white-space: nowrap; }
+  #print { margin-left: auto; }
+  #figures, #insulin { grid-template-columns: 1fr 1fr; }
+  #report th, #report td { font-size: .85rem; padding-left: .4rem; }
+  #report tr > :first-child { padding-left: 0; }
+  #report tbody th { font-size: .9rem; }
+  #blocks small { display: block; }
+  #tir-table td, #tir-table tbody th { white-space: nowrap; }
+  #tir-table .main > * { font-size: .95rem; }
+  #tir-table .key::before { margin-right: .35rem; }
+  #daily .wide { display: none; }
+}
+@media print {
+  @page { size: A4; margin: 13mm; }
+  body { background: #fff; font-size: 10.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #report nav, #report-status { display: none; }
+  #report { max-width: none; padding: 0; }
+  #content { display: block; }
+  #content > * { margin-bottom: 1.1rem; }
+  #report section { break-inside: avoid; }
+  #report section:has(#daily) { break-inside: auto; }
+  #report tr { break-inside: avoid; }
+  #report h2 { break-after: avoid; }
+  #report td, #report th { padding-top: .15rem; padding-bottom: .15rem; }
+  #about { break-inside: avoid; }
+  #agp-readout { min-height: 0; }
+}

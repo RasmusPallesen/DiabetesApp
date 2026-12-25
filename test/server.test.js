@@ -20,6 +20,8 @@ test('data kræver login, og siden selv lækker intet', async (t) => {
   const base = await serve(t, config, new Poller(config));
   assert.equal((await fetch(`${base}/api/state`)).status, 401);
   assert.equal((await fetch(`${base}/api/state`, { headers: { cookie: 'session=9999999999999.falsk' } })).status, 401);
+  assert.equal((await fetch(`${base}/api/report?days=14`)).status, 401);
+  assert.equal((await fetch(`${base}/rapport`)).status, 200);
   assert.equal((await fetch(`${base}/`)).status, 200);
   assert.equal((await fetch(`${base}/..%2f.env`)).status, 404);
   const login = (password) => fetch(`${base}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) });

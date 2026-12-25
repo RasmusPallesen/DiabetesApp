@@ -15,7 +15,7 @@ test('samme måling fra to kilder vises én gang, og Dexcom vinder', () => {
 });
 
 test('ændring vises ikke hen over et hul i målingerne', () => {
-  assert.equal(delta([{ t: T, v: 5 }, { t: T + 20 * MIN, v: 9 }]), null);
+  assert.equal(delta([{ t: T, mgdl: 90 }, { t: T + 20 * MIN, mgdl: 162 }]), null);
 });
 
 test('behandlinger deles i bolus, kulhydrat og midlertidig basal', () => {

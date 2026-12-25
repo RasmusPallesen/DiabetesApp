@@ -17,6 +17,7 @@
   addEventListener('storage', (event) => { if (event.key === 'theme') { choice = read(); apply(); } });
   document.addEventListener('DOMContentLoaded', () => {
     const select = document.getElementById('theme');
+    if (!select) return; // rapporten følger blot valget
     select.value = choice;
     select.addEventListener('change', () => {
       choice = select.value;

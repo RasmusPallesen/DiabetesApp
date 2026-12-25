@@ -11,7 +11,11 @@ Strømlinet visning af glukose, insulin og kulhydrater på diabetes.hookup.dk. I
 | Loop | Insulin, kulhydrater, basal, prognose, pumpe og glukose | Loop sender direkte til appen |
 | Dexcom (valgfri) | Glukose og trendpil | Appen henter fra Dexcom Share, også når Loop-telefonen er uden net |
 
-Loops indbyggede tjeneste "Nightscout" kan sende til en valgfri adresse. Appen svarer på de samme kald, så en Nightscout-server er ikke nødvendig. Data ligger i en SQLite-database på serveren i 90 dage.
+Loops indbyggede tjeneste "Nightscout" kan sende til en valgfri adresse. Appen svarer på de samme kald, så en Nightscout-server er ikke nødvendig. Data ligger i en SQLite-database på serveren i to år, så der kan laves rapporter. Loop sender selv op til 90 dages historik, når tjenesten tilsluttes.
+
+## Rapport
+
+"Se rapport" på forsiden (`/rapport`) viser 7, 14, 30 eller 90 dage: tid i målområdet, gennemsnit, GMI, udsving, lave episoder, døgnprofil, insulin, kulhydrat og en oversigt dag for dag. Den kan udskrives eller gemmes som PDF. Grænser og mål følger den internationale konsensus om tid i målområdet.
 
 Appen modtager kun. Den kan ikke sende bolus, kulhydrater eller tilsidesættelser til Loop, og den kan ikke bruges til at gendanne Loops indstillinger.
 
