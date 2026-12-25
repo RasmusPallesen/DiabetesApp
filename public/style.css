@@ -23,7 +23,18 @@ button[aria-pressed="true"] { background: var(--ink); color: var(--ground); bord
 #app { max-width: 1080px; margin: 0 auto; padding: max(.75rem, env(safe-area-inset-top)) 1rem 2.5rem; display: grid; gap: 1.5rem; }
 #app > * { min-width: 0; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-header h1 { margin-right: auto; }
+#battery { display: inline-flex; align-items: center; gap: .3rem; margin-right: auto; font-size: .9rem; --charge: var(--in); }
+#battery[data-level="medium"] { --charge: var(--high); }
+#battery[data-level="low"] { --charge: var(--low); }
+#battery[data-level="old"] { --charge: var(--muted); color: var(--muted); }
+#battery svg { width: 28px; }
+#battery .shell, #battery .cap { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; }
+#battery .charge { fill: var(--charge); }
+#battery[hidden] + * { margin-left: auto; }
+header button { display: inline-flex; align-items: center; gap: .35rem; }
+header button svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#sound[aria-pressed="false"] .on, #sound[aria-pressed="true"] .off { display: none; }
+
 header button { padding: 0 .6rem; }
 #problem { background: var(--low); color: var(--on-alert); border-radius: 12px; padding: .7rem 1rem; font-weight: 600; }
 
@@ -46,10 +57,13 @@ header button { padding: 0 .6rem; }
 
 dl { display: grid; }
 dt { color: var(--muted); font-size: .9rem; }
-#loop { grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--line); border-radius: 14px; overflow: hidden; }
-#loop div { background: var(--panel); padding: .7rem .9rem; }
+#loop, #wear { grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--line); border-radius: 14px; overflow: hidden; }
+#loop div, #wear div { background: var(--panel); padding: .7rem .9rem; }
 #loop dd { font-size: 1.4rem; font-weight: 600; }
-#loop small { font-size: .85rem; font-weight: 400; color: var(--muted); }
+#wear dd { font-size: 1.05rem; font-weight: 600; }
+#wear dd small { display: block; }
+#wear .attention { box-shadow: inset 4px 0 var(--high); }
+#loop small, #wear small { font-size: .85rem; font-weight: 400; color: var(--muted); }
 
 .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
 #ranges { display: flex; gap: .25rem; }
@@ -83,7 +97,6 @@ dt { color: var(--muted); font-size: .9rem; }
 #gear div { display: flex; justify-content: space-between; gap: 1rem; padding: .55rem 0; border-bottom: 1px solid var(--line); }
 #gear dt { font-size: 1rem; color: var(--ink); }
 #gear dd { text-align: right; }
-#gear dd small { display: block; font-size: .85rem; font-weight: 400; color: var(--muted); }
 #gear .attention dd { color: var(--high); font-weight: 600; }
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-weight: 400; font-size: .9rem; color: var(--muted); }
@@ -96,15 +109,25 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
 #login button { background: var(--ink); color: var(--ground); }
 #login-error { color: var(--low); min-height: 1.5em; }
 
+@media (max-width: 479px) {
+  header { gap: .35rem; }
+  header .label { display: none; }
+  header button { padding: 0 .5rem; }
+  header select { padding: 0 .15rem; width: 5.2rem; }
+  #wear div { padding: .7rem .75rem; }
+  #wear dd { font-size: .94rem; }
+}
+
 @media (min-width: 820px) {
-  #app { grid-template-columns: 310px 1fr; grid-template-rows: repeat(8, auto); column-gap: 2.5rem; align-items: start;
-    grid-template-areas: "head head" "testing testing" "alert alert" "notice notice" "now history" "loop history" "day history" "gear log" "push push"; }
+  #app { grid-template-columns: 310px 1fr; grid-template-rows: repeat(9, auto); column-gap: 2.5rem; align-items: start;
+    grid-template-areas: "head head" "testing testing" "alert alert" "notice notice" "now wear" "now history" "loop history" "day history" "gear log" "push push"; }
   header { grid-area: head; }
   #testing { grid-area: testing; }
   #problem { grid-area: alert; }
   #notice { grid-area: notice; }
   #now { grid-area: now; text-align: left; }
   #loop { grid-area: loop; }
+  #wear { grid-area: wear; }
   #history { grid-area: history; }
   #day { grid-area: day; }
   #push { grid-area: push; }

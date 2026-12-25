@@ -124,10 +124,10 @@ function render() {
     { name: 'Loop kørte sidst', value: loop.t === null ? 'Ukendt' : `for ${minutes(loopAge)} siden`, attention: loop.t !== null && !loopFresh },
     loop.override && loopFresh && { name: 'Tilsidesættelse', value: loop.override },
     pump && { name: 'Insulin i pumpen', value: pump.reservoir !== null ? `${format.number(pump.reservoir, 1)} E` : pump.note || 'Ukendt', attention: pump.reservoir !== null && pump.reservoir < 20 },
-    wearRow('Pumpens alder', pumpWear),
-    wearRow('CGM-sensorens alder', sensorWear),
-    loop.phoneBattery !== null && { name: 'Telefonens batteri', value: `${format.number(loop.phoneBattery, 0)} %`, attention: loop.phoneBattery < 20 },
   ]);
+
+  pairs($('wear'), [wearRow('Pumpens alder', pumpWear), wearRow('CGM-alder', sensorWear)]);
+  renderBattery(loop.phoneBattery, loopFresh);
 
   const notices = [
     pumpWear?.notice && { key: `pump-${state.siteChanged}-${pumpWear.stage}`, text: `Pumpen ${pumpWear.notice}.` },
@@ -144,6 +144,16 @@ function render() {
     drawChart($('chart'), $('readout'), state, { hours, now: t, format, showForecast: !stale && loopFresh && loop.prediction.length > 1 });
   }
   alarm(stale ? 'stale' : zone, stale ? 'Ingen nye målinger' : `${zoneText}: ${value} mmol/L`);
+}
+
+function renderBattery(percent, fresh) {
+  $('battery').hidden = percent === null;
+  if (percent === null) return;
+  const level = Math.min(100, Math.max(0, Math.round(percent)));
+  $('battery').dataset.level = !fresh ? 'old' : level < 20 ? 'low' : level < 40 ? 'medium' : 'good';
+  $('battery').querySelector('.charge').setAttribute('width', Math.max(1.5, (19 * level) / 100));
+  $('battery-text').textContent = `${level} %`;
+  $('battery').setAttribute('aria-label', `Telefonens batteri: ${level} %${fresh ? '' : ', gammel måling'}`);
 }
 
 function renderRange() {
@@ -265,7 +275,7 @@ $('sound').addEventListener('click', async () => {
     lastAlarm = 'in';
   }
   $('sound').setAttribute('aria-pressed', String(Boolean(audio)));
-  $('sound').textContent = audio ? 'Lyd til' : 'Lyd fra';
+  $('sound-label').textContent = audio ? 'Lyd til' : 'Lyd fra';
 });
 
 $('ranges').addEventListener('click', (event) => {
