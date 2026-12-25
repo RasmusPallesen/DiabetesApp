@@ -56,6 +56,7 @@ Serveren tjekker hvert minut og sender krypterede varsler (Web Push) til de enhe
 | Ingen målinger i 20 minutter | hver time |
 | Loop har ikke kørt i 30 minutter | hver time |
 | Loop har meldt fejl i mindst 15 minutter | hver time |
+| Closed Loop er slået fra | med det samme og derefter hver 3. time |
 | Pumpen har været på pause i mindst 10 minutter | hver halve time |
 | Under 20 enheder i pumpen | én gang, kun kl. 7 til 22 |
 | Under 10 enheder i pumpen | én gang, også om natten |

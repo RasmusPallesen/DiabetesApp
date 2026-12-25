@@ -41,10 +41,10 @@ test('kun kendte varslingstjenester accepteres', () => {
   assert.ok(!validSubscription(null));
 });
 
-const at = (now, { v = 6, trend = 'Flat', age = 0, loopAge = 0, site = null, sensor = null, soon = null, left = null, more = {} } = {}) => ({
+const at = (now, { v = 6, trend = 'Flat', age = 0, loopAge = 0, site = null, sensor = null, soon = null, left = null, mode = null, more = {} } = {}) => ({
   ...buildState({ config, now, sources: {} }),
   readings: v === null ? [] : [{ t: now - age * MIN, v, trend }],
-  loop: { t: loopAge === null ? null : now - loopAge * MIN, ...more }, lowSoon: soon, insulinLeft: left, siteChanged: site, sensorStarted: sensor,
+  loop: { t: loopAge === null ? null : now - loopAge * MIN, ...more }, lowSoon: soon, insulinLeft: left, loopMode: mode, siteChanged: site, sensorStarted: sensor,
 });
 const keys = (state) => currentAlerts(state).map((a) => a.key);
 
@@ -222,4 +222,17 @@ test('lidt insulin varsles én gang pr. trin, og det første venter til dag', as
   assert.equal(await run(60, left(5)), 0);
   assert.equal(await run(60, left(50, true)), 0);
   assert.equal(await run(60, left(19)), 1, 'ny pumpe');
+});
+
+test('Closed Loop slået fra varsles straks, hver tredje time og igen næste gang', async () => {
+  const { push, sent, run } = alerter();
+  push.add(device());
+  assert.equal(await run(0, { mode: 'auto' }), 0);
+  assert.equal(await run(1, { mode: 'manual' }), 1);
+  assert.equal(await run(60, { mode: null }), 0);
+  assert.equal(await run(60, { mode: 'manual' }), 0, 'mistet forbindelse er ikke en ny hændelse');
+  assert.equal(await run(60, { mode: 'manual' }), 1, 'påmindelse');
+  assert.equal(await run(5, { mode: 'auto' }), 0);
+  assert.equal(await run(1, { mode: 'manual' }), 1);
+  assert.deepEqual([...new Set(sent)], ['loop-mode']);
 });
