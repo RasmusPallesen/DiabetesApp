@@ -202,16 +202,15 @@ test('automatisk eller manuel følger Closed Loop i Loop', async (t) => {
   const status = (m, loop = {}) => send('POST', '/api/v1/devicestatus', [{ created_at: iso(m), loop: { timestamp: iso(m), ...loop } }]);
   const profile = (m, dosingEnabled) => send('POST', '/api/v1/profile', [{ defaultProfile: 'D', startDate: iso(m), store: { D: { basal: [] } }, loopSettings: { dosingEnabled, deviceToken: 'fortroligt' } }]);
   const mode = () => poller.state().loopMode;
-  const zeros = (m) => ({ enacted: { rate: 0, duration: 0, bolusVolume: 0, received: true, timestamp: iso(m) } });
+  // Loop 3.14 sender sit forslag som "enacted", også når Closed Loop er slået fra, og intet er givet.
+  const suggested = (m) => ({ enacted: { rate: 1.2, duration: 30, bolusVolume: 0.1, received: true, timestamp: iso(m) } });
 
-  await status(-14, zeros(-14));
-  assert.equal(mode(), null, 'nuller siger intet om tilstanden');
-  await status(-12, { enacted: { rate: 0, bolusVolume: 0.1, timestamp: iso(-12) } });
-  assert.equal(mode(), 'auto', 'Loop har selv doseret');
+  await status(-12, suggested(-12));
+  assert.equal(mode(), null, 'et forslag siger intet om tilstanden');
   await profile(-10, false);
   assert.equal(mode(), 'manual');
-  await status(-8, zeros(-8));
-  assert.equal(mode(), 'manual');
+  await status(-8, suggested(-8));
+  assert.equal(mode(), 'manual', 'et forslag efter skiftet slår ikke automatisk til');
   await profile(-6, true);
   assert.equal(mode(), 'auto');
   await status(-4, { failureReason: 'manualTempBasalRunning' });
